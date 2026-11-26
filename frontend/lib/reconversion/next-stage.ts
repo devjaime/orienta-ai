@@ -75,6 +75,27 @@ export const TASK_GUIDANCE: Record<
   },
 };
 
+export function parseIncomeInput(raw: string, label: string): number | null {
+  const trimmed = raw.trim();
+  if (trimmed === "") return null;
+  const compact = trimmed.replace(/^\$/, "").replace(/\s+/g, "");
+  if (!/^\d+$/.test(compact) && !/^\d{1,3}(\.\d{3})+$/.test(compact)) {
+    throw new Error(
+      `Revisa «${label}»: escribe un monto entero en pesos, por ejemplo 1.500.000.`,
+    );
+  }
+  return Number(compact.replace(/\./g, ""));
+}
+
+export function countPlanActions(plan: {
+  milestones: { actions: string[] }[];
+}): number {
+  return plan.milestones.reduce(
+    (total, milestone) => total + milestone.actions.length,
+    0,
+  );
+}
+
 export function compareIncome(
   current: number | null,
   minimum: number | null,
