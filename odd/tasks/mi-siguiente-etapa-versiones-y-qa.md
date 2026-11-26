@@ -31,7 +31,7 @@ Users 50+ are the target audience; silently dropping an amount breaks the core p
 
 - [x] T1 — Commit baseline tool v1 (lib, tests, planner, page) after its tests pass. Route: inline (mechanical commit). Commit `2b9b258`.
 - [x] T2 — Commit landing wiring (Next: page.tsx, siteLinks.ts, Hero, CareerPaths, PublicHeader, refresh.ts, NextStageSection.tsx; Vite: LandingPage, Header, Hero, CareerPaths, siteLinks.js, translations.js, NextStageSection.jsx). Route: inline (mechanical commit). Commit `b678e19`.
-- [x] T3 — Flow improvements with TDD: tolerant CLP parsing (`parseIncomeInput`), text inputs with `inputMode="numeric"`, per-field invalid-amount message with `aria-invalid` and focus, derived action total (`countPlanActions`), "Borrar respuestas" available before a plan exists. Route: delegated writer (writer trigger: lib + test + component); parent fixed a TS2352 cast found by the type-check and moved placeholders into `INCOME_FIELDS`.
+- [x] T3 — Flow improvements with TDD: tolerant CLP parsing (`parseIncomeInput`), text inputs with `inputMode="numeric"`, per-field invalid-amount message with `aria-invalid` and focus, derived action total (`countPlanActions`), "Borrar respuestas" available before a plan exists. Route: delegated writer (writer trigger: lib + test + component); parent fixed a TS2352 cast found by the type-check and moved placeholders into `INCOME_FIELDS`. Commit `04b7be7`.
 - [ ] T4 — QA: vitest, tsc, eslint on affected files, `next build`, `vite build`; record pre-existing blockers apart. Partially blocked by the environment (see evidence).
 
 ## Acceptance criteria
@@ -53,6 +53,8 @@ Users 50+ are the target audience; silently dropping an amount breaks the core p
 - Unit tests: real test files run with Node 22 `--experimental-strip-types --test` and a minimal vitest API shim over `node:test`, in the scratchpad, outside iCloud. Baseline: 13/13 pass. After T3: 29/29 pass. Shim sanity check: 2 deliberately broken assertions reported as 2 failures.
 - RED (writer): the new tests failed because `parseIncomeInput`/`countPlanActions` did not exist. GREEN: 29/29.
 - Type-check: the project's TypeScript 5.9.3 compiler, run with tsconfig options (strict, react-jsx, bundler, ES2017, DOM libs) against copied `@types/react` 19.2.14, plus a declared stub for 3 `lucide-react` icons. First run found TS2352 (fixed). Final result: 0 diagnostics. Sanity check: an injected type error was reported.
+- Native review (RDD on, global): `gentle-ai review assess --base-ref 53dc832 --committed-only --untracked-scope=exclude` → risk `medium` (`executable_change`), `review_due: false`, reason `under_budget`. The slice stays pending; the last reviewed boundary stays at `53dc832`.
+- Engram mirror: pending. Auto mode refused `mem_save` because a hook rewrites its input.
 - Not run (environment): real vitest, full-project `tsc`, eslint, `next build`, `vite build`, browser QA (keyboard, zoom, narrow screen, no network requests with answers).
 
 ## Next step
