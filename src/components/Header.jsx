@@ -42,7 +42,7 @@ const Header = () => {
   const navItems = [
     { label: tx(t.refresh.header.paths, lang), href: `${homePrefix}#caminos` },
     { label: tx(t.refresh.header.how, lang), href: `${homePrefix}#como-funciona` },
-    { label: 'Skill Graph', href: `${homePrefix}#skill-graph` },
+    { label: lang === 'es' ? 'Mi siguiente etapa' : 'My next chapter', href: `${homePrefix}#siguiente-etapa` },
     { label: 'Blog', href: '/blog', emphasis: true },
     { label: tx(t.refresh.header.project, lang), href: `${homePrefix}#proyecto` },
   ];

@@ -45,12 +45,12 @@ const Hero = () => {
           </p>
 
           <div className="mt-9 flex flex-col gap-3 sm:flex-row">
-            <Link href={SITE_LINKS.vocationalTest} className="aura-button-primary">
+            <Link href={SITE_LINKS.nextStage} className="aura-button-primary">
               <Play size={18} />
               {refresh.hero.primaryCta}
             </Link>
             <Link
-              href={SITE_LINKS.careerTransition}
+              href={SITE_LINKS.vocationalTest}
               className="aura-button-secondary"
             >
               <Route size={18} />
