@@ -3,9 +3,11 @@
 import { useRef, useState, type FormEvent } from "react";
 import { ArrowRight, Download, RotateCcw } from "lucide-react";
 import {
+  countPlanActions,
   createStagePlan,
   exportStagePlan,
   formatCLP,
+  parseIncomeInput,
   TASK_GUIDANCE,
   TRANSITION_ROUTES,
   type StageProfile,
@@ -17,10 +19,28 @@ const fieldClass =
   "mt-2 block min-h-12 w-full rounded-xl border border-aura-muted/30 bg-white px-4 py-3 text-base text-aura-ink focus:outline-none focus:ring-2 focus:ring-aura-primary";
 const panelClass =
   "rounded-3xl border border-aura-primary/15 bg-white p-6 md:p-8";
+const INCOME_FIELDS = [
+  {
+    name: "currentIncome",
+    label: "Ingreso actual",
+    placeholder: "Ej.: 1.500.000",
+  },
+  {
+    name: "minimumIncome",
+    label: "Mínimo que necesitas mantener",
+    placeholder: "Ej.: 1.300.000",
+  },
+  {
+    name: "scenarioIncome",
+    label: "Ingreso del escenario a evaluar",
+    placeholder: "Ej.: 1.200.000",
+  },
+] as const;
 
 export default function NextStagePlanner() {
   const [profile, setProfile] = useState<StageProfile | null>(null);
   const [error, setError] = useState("");
+  const [errorField, setErrorField] = useState("");
   const [completed, setCompleted] = useState<string[]>([]);
   const [notice, setNotice] = useState("");
   const resultRef = useRef<HTMLElement>(null);
@@ -31,8 +51,18 @@ export default function NextStagePlanner() {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
     const text = (key: string) => String(data.get(key) ?? "").trim();
-    const money = (key: string) =>
-      text(key) === "" ? null : Number(text(key));
+    const amounts: Record<string, number | null> = {};
+    for (const field of INCOME_FIELDS) {
+      try {
+        amounts[field.name] = parseIncomeInput(
+          String(data.get(field.name) ?? ""),
+          field.label,
+        );
+      } catch (cause) {
+        fail(cause, field.name);
+        return;
+      }
+    }
     const next: StageProfile = {
       role: text("role"),
       audience: text("audience"),
@@ -44,27 +74,48 @@ export default function NextStagePlanner() {
       employed: text("employment") === "employed",
       hours: Number(text("hours")),
       constraint: text("constraint"),
-      currentIncome: money("currentIncome"),
-      minimumIncome: money("minimumIncome"),
-      scenarioIncome: money("scenarioIncome"),
+      currentIncome: amounts.currentIncome,
+      minimumIncome: amounts.minimumIncome,
+      scenarioIncome: amounts.scenarioIncome,
     };
     try {
       createStagePlan(next);
       setProfile(next);
       setCompleted([]);
       setError("");
+      setErrorField("");
       setNotice("Tu plan está listo. Puedes marcar acciones y descargarlo.");
       requestAnimationFrame(() => {
         resultRef.current?.focus();
         resultRef.current?.scrollIntoView({ block: "start" });
       });
     } catch (cause) {
-      setError(
-        cause instanceof Error
-          ? cause.message
-          : "Revisa tus respuestas e inténtalo de nuevo.",
-      );
+      fail(cause);
     }
+  }
+
+  function fail(cause: unknown, field = "") {
+    setError(
+      cause instanceof Error
+        ? cause.message
+        : "Revisa tus respuestas e inténtalo de nuevo.",
+    );
+    setErrorField(field);
+    if (field) {
+      formRef.current
+        ?.querySelector<HTMLInputElement>(`[name="${field}"]`)
+        ?.focus();
+    }
+  }
+
+  function clearAll() {
+    setProfile(null);
+    setCompleted([]);
+    setError("");
+    setErrorField("");
+    setNotice("Respuestas borradas de esta página.");
+    formRef.current?.reset();
+    formRef.current?.querySelector("input")?.focus();
   }
 
   function download() {
@@ -100,7 +151,15 @@ export default function NextStagePlanner() {
         autoComplete="off"
         ref={formRef}
         onSubmit={submit}
-        onChange={() => {
+        onChange={(event) => {
+          const target: EventTarget = event.target;
+          if (
+            errorField &&
+            target instanceof HTMLInputElement &&
+            target.name === errorField
+          ) {
+            setErrorField("");
+          }
           if (profile) {
             setProfile(null);
             setCompleted([]);
@@ -178,50 +237,32 @@ export default function NextStagePlanner() {
             2. Tus ingresos, con claridad
           </legend>
           <p id="income-help" className="mb-6 text-aura-muted">
-            Opcional. Usa montos netos mensuales en pesos chilenos (CLP), sin
-            puntos ni comas. El escenario lo ingresas tú: puede ser una oferta o
-            una hipótesis. Vocari no estima sueldos de mercado.
+            Opcional. Usa montos netos mensuales en pesos chilenos (CLP);
+            puedes escribirlos con o sin puntos de miles (ej.: 1.500.000). El
+            escenario lo ingresas tú: puede ser una oferta o una hipótesis.
+            Vocari no estima sueldos de mercado.
           </p>
           <div className="grid gap-5 md:grid-cols-3">
-            <label className="font-medium">
-              Ingreso actual
-              <input
-                aria-describedby="income-help"
-                name="currentIncome"
-                type="number"
-                min="0"
-                max="1000000000"
-                step="1"
-                placeholder="Ej.: 1500000"
-                className={fieldClass}
-              />
-            </label>
-            <label className="font-medium">
-              Mínimo que necesitas mantener
-              <input
-                aria-describedby="income-help"
-                name="minimumIncome"
-                type="number"
-                min="0"
-                max="1000000000"
-                step="1"
-                placeholder="Ej.: 1300000"
-                className={fieldClass}
-              />
-            </label>
-            <label className="font-medium">
-              Ingreso del escenario a evaluar
-              <input
-                aria-describedby="income-help"
-                name="scenarioIncome"
-                type="number"
-                min="0"
-                max="1000000000"
-                step="1"
-                placeholder="Ej.: 1200000"
-                className={fieldClass}
-              />
-            </label>
+            {INCOME_FIELDS.map((field) => {
+              const invalid = errorField === field.name;
+              return (
+                <label className="font-medium" key={field.name}>
+                  {field.label}
+                  <input
+                    aria-describedby={
+                      invalid ? "income-help income-error" : "income-help"
+                    }
+                    aria-invalid={invalid ? "true" : undefined}
+                    name={field.name}
+                    type="text"
+                    inputMode="numeric"
+                    autoComplete="off"
+                    placeholder={field.placeholder}
+                    className={fieldClass}
+                  />
+                </label>
+              );
+            })}
           </div>
         </fieldset>
         <fieldset className={panelClass}>
@@ -287,13 +328,25 @@ export default function NextStagePlanner() {
           </div>
         </fieldset>
         {error && (
-          <p role="alert" className="text-red-700">
+          <p id="income-error" role="alert" className="text-red-700">
             {error}
           </p>
         )}
-        <button className="aura-button-primary w-full sm:w-auto" type="submit">
-          Construir mi plan <ArrowRight size={18} aria-hidden="true" />
-        </button>
+        <div className="flex flex-wrap gap-3">
+          <button
+            className="aura-button-primary w-full sm:w-auto"
+            type="submit"
+          >
+            Construir mi plan <ArrowRight size={18} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            className="aura-button-secondary"
+            onClick={clearAll}
+          >
+            <RotateCcw size={18} aria-hidden="true" /> Borrar respuestas
+          </button>
+        </div>
         <p className="text-sm text-aura-muted">
           Plan orientativo con reglas transparentes. No es un test psicológico
           ni garantiza contratación, permanencia o sueldo.
@@ -420,8 +473,8 @@ export default function NextStagePlanner() {
                 : "Ajusta el ritmo a tu bienestar y responsabilidades."}
             </p>
             <p className="mt-2 text-sm" aria-live="polite">
-              {completed.length} de 9 acciones marcadas. El avance se conserva
-              en tu descarga.
+              {completed.length} de {countPlanActions(plan)} acciones marcadas.
+              El avance se conserva en tu descarga.
             </p>
           </div>
           <div className="grid gap-4 lg:grid-cols-3">
@@ -470,14 +523,7 @@ export default function NextStagePlanner() {
             <button
               type="button"
               className="aura-button-secondary"
-              onClick={() => {
-                setProfile(null);
-                setCompleted([]);
-                setError("");
-                setNotice("Respuestas borradas de esta página.");
-                formRef.current?.reset();
-                formRef.current?.querySelector("input")?.focus();
-              }}
+              onClick={clearAll}
             >
               <RotateCcw size={18} aria-hidden="true" /> Borrar y comenzar de
               nuevo

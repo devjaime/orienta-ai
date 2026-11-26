@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   compareIncome,
+  countPlanActions,
   createStagePlan,
   exportStagePlan,
+  parseIncomeInput,
   type StageProfile,
 } from "./next-stage";
 
@@ -92,5 +94,37 @@ describe("Plan de siguiente etapa", () => {
     expect(exported).toContain(profile.achievement);
     expect(exported).toContain("no estimación de Vocari");
     expect(exported).toContain("https://www.ilo.org/");
+  });
+});
+
+describe("Lectura tolerante de montos en pesos", () => {
+  it.each([
+    { raw: "1500000", expected: 1500000 },
+    { raw: "1.500.000", expected: 1500000 },
+    { raw: "$1.500.000", expected: 1500000 },
+    { raw: "1 500 000", expected: 1500000 },
+    { raw: "1\u00a0500\u00a0000", expected: 1500000 },
+    { raw: " 0 ", expected: 0 },
+  ])("interpreta $raw como $expected", ({ raw, expected }) => {
+    expect(parseIncomeInput(raw, "Ingreso actual")).toBe(expected);
+  });
+  it.each(["", "   "])("devuelve null para un campo vacío: %j", (raw) => {
+    expect(parseIncomeInput(raw, "Ingreso actual")).toBeNull();
+  });
+  it.each(["-1", "1,5", "1.5", "abc", "1.50.000", "1..500", "1.500.00"])(
+    "rechaza %j y nombra el campo",
+    (raw) => {
+      expect(() => parseIncomeInput(raw, "Ingreso actual")).toThrow(
+        "Revisa «Ingreso actual»: escribe un monto entero en pesos, por ejemplo 1.500.000.",
+      );
+    },
+  );
+});
+
+describe("Total de acciones del plan", () => {
+  it("cuenta las acciones de todos los hitos del plan generado", () => {
+    const plan = createStagePlan(profile);
+    expect(countPlanActions(plan)).toBe(9);
+    expect(countPlanActions({ milestones: [] })).toBe(0);
   });
 });
