@@ -1,4 +1,5 @@
 export const SITE_LINKS = {
+  nextStage: "/mi-siguiente-etapa",
   vocationalTest: "/test-gratis",
   sampleReport: "/informe-test/demo",
   careerTransition: "/reconversion-gratis",

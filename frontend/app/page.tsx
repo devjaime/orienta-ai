@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import PublicHeader from "@/components/landing/PublicHeader";
+import NextStageSection from "@/components/landing/NextStageSection";
 import Hero from "@/components/landing/Hero";
 import CareerPaths from "@/components/landing/CareerPaths";
 import VocationalFlow from "@/components/landing/VocationalFlow";
@@ -20,6 +21,8 @@ export const metadata: Metadata = {
     "RIASEC",
     "carreras Chile",
     "reconversión laboral",
+    "reconversión laboral después de los 50",
+    "marca personal",
     "skill graph",
     "colegios",
     "educación",
@@ -45,6 +48,7 @@ export default function Home() {
       <PublicHeader />
       <main>
         <Hero />
+        <NextStageSection />
         <CareerPaths />
         <VocationalFlow />
         <SkillGraphSection />

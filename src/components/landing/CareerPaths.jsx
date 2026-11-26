@@ -39,7 +39,7 @@ const CareerPaths = () => {
         tx(t.refresh.paths.professionalDetail3, lang),
       ],
       action: (
-        <a className="aura-button-secondary" href="#skill-graph">
+        <a className="aura-button-secondary" href={SITE_LINKS.nextStage}>
           {tx(t.refresh.paths.professionalCta, lang)}
           <Route size={18} />
         </a>

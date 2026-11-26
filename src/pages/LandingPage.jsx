@@ -1,4 +1,5 @@
 import Header from '../components/Header';
+import NextStageSection from '../components/landing/NextStageSection';
 import Hero from '../components/Hero';
 import CareerPaths from '../components/landing/CareerPaths';
 import VocationalFlow from '../components/landing/VocationalFlow';
@@ -13,6 +14,7 @@ function LandingPage() {
       <Header />
       <main>
         <Hero />
+        <NextStageSection />
         <CareerPaths />
         <VocationalFlow />
         <SkillGraphSection />

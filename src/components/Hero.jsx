@@ -38,15 +38,15 @@ const Hero = () => {
           </p>
 
           <div className="mt-9 flex flex-col gap-3 sm:flex-row">
-            <Link to={SITE_LINKS.vocationalTest} className="aura-button-primary">
+            <a href={SITE_LINKS.nextStage} className="aura-button-primary">
               <Play size={18} />
               {tx(t.refresh.hero.primaryCta, lang)}
-            </Link>
-            <a href={SITE_LINKS.careerTransition} target="_blank" rel="noopener noreferrer" className="aura-button-secondary">
+            </a>
+            <Link to={SITE_LINKS.vocationalTest} className="aura-button-secondary">
               <Route size={18} />
               {tx(t.refresh.hero.secondaryCta, lang)}
               <ArrowRight size={17} />
-            </a>
+            </Link>
           </div>
 
           <div className="mt-12 grid max-w-lg grid-cols-2 gap-3">
