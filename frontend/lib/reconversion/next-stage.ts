@@ -428,6 +428,17 @@ function describeIncomeAction(
   return `El escenario «${closest.name}» es el de menor brecha: ${formatCLP(closest.gap)} mensuales frente a tu mínimo. Revisa condiciones y alternativas antes de comprometer un cambio.`;
 }
 
+export function formatScenarioDate(isoDate: string): string {
+  const parsed = isoDate === "" ? null : parseIsoDate(isoDate);
+  if (parsed === null) return isoDate === "" ? "Sin informar" : isoDate;
+  return new Intl.DateTimeFormat("es-CL", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(parsed);
+}
+
 export function formatCLP(amount: number) {
   return new Intl.NumberFormat("es-CL", {
     style: "currency",
@@ -489,7 +500,7 @@ export function exportStagePlan(
           `Jornada: ${SCHEDULE_LABELS[item.scenario.schedule]}`,
           `Lugar o modalidad: ${item.scenario.location.trim() || "Sin informar"}`,
           `Fuente: ${item.scenario.source.trim() || "Sin informar"}`,
-          `Fecha: ${item.scenario.date || "Sin informar"}`,
+          `Fecha: ${formatScenarioDate(item.scenario.date)}`,
           ...(item.stale ? [STALE_NOTE] : []),
           ...(item.scenario.basis === "bruto"
             ? [

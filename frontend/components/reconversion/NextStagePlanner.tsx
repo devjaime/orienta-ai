@@ -12,6 +12,7 @@ import {
   exportStagePlan,
   findScenarioIssue,
   formatCLP,
+  formatScenarioDate,
   MAX_SCENARIOS,
   ORIGIN_LABELS,
   parseIncomeInput,
@@ -574,7 +575,7 @@ export default function NextStagePlanner() {
                         item.scenario.location || "Sin informar",
                       ],
                       ["Fuente", item.scenario.source || "Sin informar"],
-                      ["Fecha", item.scenario.date || "Sin informar"],
+                      ["Fecha", formatScenarioDate(item.scenario.date)],
                     ].map(([label, value]) => (
                       <div key={label} className="flex flex-wrap gap-x-2">
                         <dt className="text-aura-muted">{label}:</dt>

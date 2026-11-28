@@ -6,6 +6,7 @@ import {
   describeIncomeChange,
   evaluateScenario,
   exportStagePlan,
+  formatScenarioDate,
   findScenarioIssue,
   isEmptyScenario,
   parseIncomeInput,
@@ -307,7 +308,7 @@ describe("Plan de siguiente etapa", () => {
     expect(exported).toContain("Jornada: Jornada parcial");
     expect(exported).toContain("Lugar o modalidad: Remoto");
     expect(exported).toContain("Fuente: Carta de oferta");
-    expect(exported).toContain("Fecha: 2026-01-10");
+    expect(exported).toContain("Fecha: 10 de enero de 2026");
     expect(exported).toContain("posiblemente desactualizado");
     expect(exported).toContain("Brecha frente al mínimo: $100.000");
     expect(exported).toContain("no se compara con el ingreso neto");
@@ -373,5 +374,15 @@ describe("Total de acciones del plan", () => {
     const plan = createStagePlan(profile);
     expect(countPlanActions(plan)).toBe(9);
     expect(countPlanActions({ milestones: [] })).toBe(0);
+  });
+});
+
+describe("Fecha de un escenario", () => {
+  it("muestra la fecha en formato chileno legible", () => {
+    expect(formatScenarioDate("2026-01-10")).toBe("10 de enero de 2026");
+    expect(formatScenarioDate("2026-12-31")).toBe("31 de diciembre de 2026");
+  });
+  it("indica cuando la fecha no está informada", () => {
+    expect(formatScenarioDate("")).toBe("Sin informar");
   });
 });
