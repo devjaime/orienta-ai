@@ -32,7 +32,8 @@ Users 50+ are the target audience; silently dropping an amount breaks the core p
 - [x] T1 — Commit baseline tool v1 (lib, tests, planner, page) after its tests pass. Route: inline (mechanical commit). Commit `2b9b258`.
 - [x] T2 — Commit landing wiring (Next: page.tsx, siteLinks.ts, Hero, CareerPaths, PublicHeader, refresh.ts, NextStageSection.tsx; Vite: LandingPage, Header, Hero, CareerPaths, siteLinks.js, translations.js, NextStageSection.jsx). Route: inline (mechanical commit). Commit `b678e19`.
 - [x] T3 — Flow improvements with TDD: tolerant CLP parsing (`parseIncomeInput`), text inputs with `inputMode="numeric"`, per-field invalid-amount message with `aria-invalid` and focus, derived action total (`countPlanActions`), "Borrar respuestas" available before a plan exists. Route: delegated writer (writer trigger: lib + test + component); parent fixed a TS2352 cast found by the type-check and moved placeholders into `INCOME_FIELDS`. Commit `04b7be7`.
-- [ ] T4 — QA: vitest, tsc, eslint on affected files, `next build`, `vite build`; record pre-existing blockers apart. Partially blocked by the environment (see evidence).
+- [x] T4 — QA: vitest, tsc, eslint on affected files, `next build`, `vite build`, browser QA from spec §10; record pre-existing blockers apart. Route: inline (bounded checks) in a worktree outside iCloud.
+- [ ] T5 — Fix QA findings with TDD: the income difference renders as `$-300.000 (-20.0 %)` (sign after `$`, dot as decimal separator, ambiguous in es-CL), also in the Markdown export; the page title shows "| Vocari | Vocari" because the layout template already appends it. Route: delegated writer (writer trigger: lib + test + component + page).
 
 ## Acceptance criteria
 
@@ -45,6 +46,7 @@ Users 50+ are the target audience; silently dropping an amount breaks the core p
 
 - 2026-11-26: Exploration done. Document created.
 - 2026-11-26: T1, T2 and T3 done. T4 partially blocked.
+- 2026-11-27: The 4 commits were replayed onto `origin/main` (`b377169`) as branch `feat/mi-siguiente-etapa`, without conflicts: `2b9b258`→`5679312`, `b678e19`→`6e6f546`, `04b7be7`→`c3ef232`, `aefbdce`→`e25d2f1`. PR devjaime/orienta-ai#56 opened. T4 done in a worktree outside iCloud (`~/Projects/orienta-ai-worktrees/mi-siguiente-etapa`). T5 opened for the QA findings.
 
 ## Verification evidence
 
@@ -55,8 +57,20 @@ Users 50+ are the target audience; silently dropping an amount breaks the core p
 - Type-check: the project's TypeScript 5.9.3 compiler, run with tsconfig options (strict, react-jsx, bundler, ES2017, DOM libs) against copied `@types/react` 19.2.14, plus a declared stub for 3 `lucide-react` icons. First run found TS2352 (fixed). Final result: 0 diagnostics. Sanity check: an injected type error was reported.
 - Native review (RDD on, global): `gentle-ai review assess --base-ref 53dc832 --committed-only --untracked-scope=exclude` → risk `medium` (`executable_change`), `review_due: false`, reason `under_budget`. The slice stays pending; the last reviewed boundary stays at `53dc832`.
 - Engram mirror: pending. Auto mode refused `mem_save` because a hook rewrites its input.
-- Not run (environment): real vitest, full-project `tsc`, eslint, `next build`, `vite build`, browser QA (keyboard, zoom, narrow screen, no network requests with answers).
+- 2026-11-26 (superseded by the T4 evidence below): real vitest, full-project `tsc`, eslint, builds and browser QA could not run inside the iCloud-synced checkout.
+- T4, PR #56 CI on `e25d2f1`: Frontend CI (lint, `tsc --noEmit`, `next build`), Lint & Build (Vite), Backend CI and Backend Tests pass; Netlify deploy preview ready. CI does not run `vitest`.
+- T4, local worktree outside iCloud: `npx vitest run` → 2 files, 34/34 pass. `npx eslint` on the affected Next files → 0 problems. `npx tsc --noEmit` → 0 errors. `npx vite build` → built (only the existing chunk-size warning).
+- Pre-existing blocker (not caused by this feature): root `npm ci` fails on `main` because `package-lock.json` is out of sync with `package.json` after the netlify-cli bump (`@netlify/blobs`, `@netlify/otel` and others missing). The Vite build was run after `npm install --no-package-lock`.
+- T4, browser QA on `next dev` (`/mi-siguiente-etapa`):
+  - `1,5` in the scenario field shows the alert naming the field, sets `aria-invalid`, and moves focus to the field.
+  - `1.500.000`, `1 300 000` and `$1.200.000` are accepted. Gap is $100.000; difference is −$300.000 (−20 %).
+  - The constraint appears in the plan. The counter reads "0 de 9 acciones" and follows check/uncheck (2, then 1).
+  - Editing a field hides the plan and announces "Actualizaste tus respuestas…"; rebuilding uses the new values.
+  - "Borrar respuestas" clears every field (hours back to the default 2), hides the plan and focuses the first field. `localStorage` and `sessionStorage` stay empty.
+  - Network: only GET requests for the page and static assets; no request carries answers.
+  - Narrow screen at 320 px (equivalent to 400 % zoom at 1280 px): no horizontal overflow.
+- T4 findings: see T5.
 
 ## Next step
 
-Run real vitest, eslint, `next build` and `vite build` once the repo is outside iCloud sync (or `node_modules` is excluded), then do the browser QA from spec §10.
+Finish T5, commit it to `feat/mi-siguiente-etapa` and push to PR #56. Then decide the next spec phase (§7): the P1 "three comparable scenarios" is the only one that needs no authentication, storage or pilot.
