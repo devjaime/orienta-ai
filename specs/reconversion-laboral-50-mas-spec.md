@@ -78,7 +78,8 @@ Trabajo principal del usuario: «Ayúdame a decidir qué cambio puedo probar, qu
 | Camino elegido | Ordenar el experimento | Área actual / rol cercano / servicio propio |
 | Horas semanales | Ajustar ritmo | Entero de 1 a 40 |
 | Condición a respetar | Recordatorio de límites personales | Opcional, hasta 200 caracteres |
-| Ingreso actual, mínimo, escenario | Comparación aritmética | Opcionales e independientes, CLP netos mensuales, cero válido |
+| Ingreso actual y mínimo | Comparación aritmética | Opcionales e independientes, CLP netos mensuales, cero válido |
+| Escenarios de ingreso (hasta 3) | Comparación aritmética con procedencia | Fila vacía ignorada. Nombre obligatorio si hay monto (hasta 80 caracteres); monto en CLP, cero válido; procedencia (hipótesis, oferta o dato publicado); base neta o bruta; jornada (completa, parcial o por proyecto); lugar o modalidad opcional (hasta 80); fuente (hasta 200) y fecha obligatorias para oferta o dato publicado, sin fecha futura. Solo los montos netos se comparan; un dato con más de 180 días se marca como posiblemente desactualizado |
 | Fortaleza y destinatario del aporte | Marca personal | Obligatorios, hasta 120 caracteres cada uno |
 | Logro verificable | Evidencia del aporte | Obligatorio, hasta 600 caracteres |
 | Tarea a mejorar | Experimento concreto | Obligatoria, hasta 180 caracteres |
@@ -89,7 +90,7 @@ No se solicita edad exacta, fecha de nacimiento, nombre, correo ni historial de 
 ### Resultado
 
 1. Tres caminos visibles y el camino elegido destacado, con sus respectivos pasos de validación.
-2. Comparación del escenario frente al mínimo necesario y frente al ingreso actual.
+2. Una tarjeta por escenario con sus atributos y, solo si es neto, comparación frente al mínimo necesario y frente al ingreso actual. Un monto bruto no se compara y solicita el líquido estimado.
 3. Titular y presentación profesional editables mediante las respuestas del formulario, con el logro original.
 4. Experimento de mejora de una tarea con herramientas digitales o IA, datos ficticios y revisión humana.
 5. Nueve acciones agrupadas en 30/60/90 días, adaptadas al estado laboral, camino, tarea, disponibilidad y condición personal.
@@ -142,7 +143,7 @@ No se añaden dependencias ni migraciones. La lógica nueva no modifica puntuaci
 | P0 · siguiente | Corregir apariencia predictiva del informe adulto previo | Revisión de fórmulas e informe UI | Ningún monto basado en el 92 % del sueldo ni puntuación de felicidad se presenta como pronóstico validado |
 | P0 · siguiente | Piloto de usabilidad con 8–12 personas de 50–65+ | Reclutamiento con consentimiento; incluir oficios, desempleo y cuidados | Cada persona entiende qué sabe y qué no sabe el plan; registrar bloqueos y utilidad de la primera acción |
 | P0 · siguiente | Mejorar comprensión según el piloto | Entrevistas y sesiones observadas | Lenguaje sin edadismo, montos y límites entendidos; resolver bloqueos de móvil y teclado |
-| P1 | Tres escenarios comparables con ofertas verificables | Diseño de referencias de mercado | Cada monto distingue hipótesis, oferta o dato publicado, moneda, neto/bruto, jornada, ubicación, fuente y fecha |
+| P1 · realizado en la herramienta (sin persistencia) | Tres escenarios comparables con ofertas verificables | Diseño de referencias de mercado | Cada monto distingue hipótesis, oferta o dato publicado, moneda, neto/bruto, jornada, ubicación, fuente y fecha. Implementado: hasta tres escenarios, moneda CLP, aviso a 180 días y exportación completa; no incluye referencias de mercado ni conversión de moneda |
 | P1 | Carpeta de evidencias y revisión de marca personal | Consentimiento, revisión de almacenamiento y permisos | Usuario puede editar, exportar y eliminar logros; ningún logro se publica automáticamente |
 | P1 | Continuidad con orientador | Autenticación, autorización por propietario y consentimiento | Compartir solo campos seleccionados; el sueldo queda privado por defecto |
 | P1 | Seguimiento de acciones a 7/30/60/90 días | Cuenta optativa, preferencias de contacto | Reanudar sin perder avance, pausar, modificar metas y desactivar avisos |
