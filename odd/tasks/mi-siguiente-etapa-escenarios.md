@@ -50,9 +50,9 @@ The spec acceptance criterion for this phase: each amount distinguishes hypothes
 
 ## Tasks
 
-- [ ] S1 — Scenario rules with TDD: types, validation, per-scenario comparison (net only, staleness), plan income action, Markdown export. Route: delegated writer (writer trigger: lib + test, then component).
-- [ ] S2 — UI: scenario rows (add, remove, up to 3), labelled native controls in a fieldset, per-field errors with `aria-invalid` and focus, result cards per scenario, spec wording. Route: same delegated writer.
-- [ ] S3 — QA: vitest, tsc, eslint, `next build`, browser QA (keyboard, 320 px, no network requests with answers, export content). Route: inline.
+- [x] S1 — Scenario rules with TDD: types, validation, per-scenario comparison (net only, staleness), plan income action, Markdown export. Route: delegated writer (writer trigger: lib + test, then component). Commit `74efea6` (lib and test only; the component compiles again from S2 on).
+- [x] S2 — UI: scenario rows (add, remove, up to 3), labelled native controls in a fieldset, per-field errors with `aria-invalid` and focus, result cards per scenario, spec wording. Route: same delegated writer. Commit `2dbf74d`. QA follow-up (dates shown as ISO while the input reads dd-mm-aaaa) fixed inline with TDD in `1176281`.
+- [x] S3 — QA: vitest, tsc, eslint, `next build`, browser QA (keyboard, 320 px, no network requests with answers, export content). Route: inline.
 
 ## Acceptance criteria
 
@@ -67,11 +67,25 @@ The spec acceptance criterion for this phase: each amount distinguishes hypothes
 ## Progress
 
 - 2026-11-27: Scope defined. Document created.
+- 2026-11-27: S1, S2 and S3 done.
 
 ## Verification evidence
 
-- Pending.
+- S1 RED (writer): 25 failed / 29 passed (missing exports, old plan shape). GREEN: 59/59.
+- After S2 (writer): `npx vitest run` 59/59, `npx tsc --noEmit` clean, eslint clean, `npx next build` OK with `/mi-siguiente-etapa` static.
+- Date fix: RED 3 failed (`formatScenarioDate` missing, export line). GREEN: `npx vitest run` 61/61, `npx tsc --noEmit` clean, eslint clean, `npx next build` OK (parent).
+- Browser QA on `next dev`:
+  - Adding rows moves focus to the new name field. "Agregar escenario" is disabled at 3; "Quitar" is disabled with a single row.
+  - An offer without a source shows the alert naming the scenario and field, with `aria-invalid` and focus.
+  - A future date is blocked by the native `max` constraint, which focuses the field.
+  - With 3 scenarios: the net hypothesis shows gap $100.000 and −20,0 %; the gross offer shows no gap and the gross note; the published figure dated 2026-03-01 shows the outdated note and −6,7 %.
+  - The 61–90 day action names the scenario that reaches the minimum, or the one with the smallest gap ($50.000).
+  - Removing a row keeps the other values and focuses the neighbouring row. "Borrar respuestas" leaves one empty row, and storage stays empty.
+  - No network requests besides page assets. At 320 px with 3 rows there is no horizontal overflow.
+- Known minor behaviour: when native date validation blocks a submit, an alert from the previous attempt stays visible until the next submit.
+- Native review (RDD on): `gentle-ai review assess --base-ref origin/feat/mi-siguiente-etapa --committed-only` on `1176281` → risk `medium`, `review_due: false`, reason `under_budget`.
+- Engram mirror: pending; auto mode refuses `mem_save` because a hook rewrites its input.
 
 ## Next step
 
-S1.
+Push `feat/mi-siguiente-etapa-escenarios` and decide how it reaches `main`: a stacked PR on top of #56, or added to #56.
