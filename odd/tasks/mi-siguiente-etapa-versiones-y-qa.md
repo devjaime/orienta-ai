@@ -33,7 +33,7 @@ Users 50+ are the target audience; silently dropping an amount breaks the core p
 - [x] T2 — Commit landing wiring (Next: page.tsx, siteLinks.ts, Hero, CareerPaths, PublicHeader, refresh.ts, NextStageSection.tsx; Vite: LandingPage, Header, Hero, CareerPaths, siteLinks.js, translations.js, NextStageSection.jsx). Route: inline (mechanical commit). Commit `b678e19`.
 - [x] T3 — Flow improvements with TDD: tolerant CLP parsing (`parseIncomeInput`), text inputs with `inputMode="numeric"`, per-field invalid-amount message with `aria-invalid` and focus, derived action total (`countPlanActions`), "Borrar respuestas" available before a plan exists. Route: delegated writer (writer trigger: lib + test + component); parent fixed a TS2352 cast found by the type-check and moved placeholders into `INCOME_FIELDS`. Commit `04b7be7`.
 - [x] T4 — QA: vitest, tsc, eslint on affected files, `next build`, `vite build`, browser QA from spec §10; record pre-existing blockers apart. Route: inline (bounded checks) in a worktree outside iCloud.
-- [ ] T5 — Fix QA findings with TDD: the income difference renders as `$-300.000 (-20.0 %)` (sign after `$`, dot as decimal separator, ambiguous in es-CL), also in the Markdown export; the page title shows "| Vocari | Vocari" because the layout template already appends it. Route: delegated writer (writer trigger: lib + test + component + page).
+- [x] T5 — Fix QA findings with TDD: the income difference renders as `$-300.000 (-20.0 %)` (sign after `$`, dot as decimal separator, ambiguous in es-CL), also in the Markdown export; the page title shows "| Vocari | Vocari" because the layout template already appends it. Route: delegated writer (writer trigger: lib + test + component + page). New `describeIncomeChange` renders `$300.000 menos al mes (−20,0 %)` on screen and in the export. Commit `f097f0b`.
 
 ## Acceptance criteria
 
@@ -70,7 +70,9 @@ Users 50+ are the target audience; silently dropping an amount breaks the core p
   - Network: only GET requests for the page and static assets; no request carries answers.
   - Narrow screen at 320 px (equivalent to 400 % zoom at 1280 px): no horizontal overflow.
 - T4 findings: see T5.
+- T5: RED 6 failed / 29 passed (`describeIncomeChange is not a function` and the export assertion). GREEN: `npx vitest run` 40/40, `npx tsc --noEmit` 0 errors, eslint 0 problems; parent re-ran vitest (40/40). Browser: "Diferencia frente al ingreso actual: $300.000 menos al mes (−20,0 %)."; tab title "Mi siguiente etapa · Reconversión laboral después de los 50 | Vocari"; Enter submits the form.
+- Native review (RDD on): `gentle-ai review assess --base-ref origin/main --committed-only` on `f097f0b` → risk `medium`, `review_due: false`, reason `under_budget`.
 
 ## Next step
 
-Finish T5, commit it to `feat/mi-siguiente-etapa` and push to PR #56. Then decide the next spec phase (§7): the P1 "three comparable scenarios" is the only one that needs no authentication, storage or pilot.
+Decide the next spec phase (§7): the P1 "three comparable scenarios" is the only one that needs no authentication, storage or pilot.
