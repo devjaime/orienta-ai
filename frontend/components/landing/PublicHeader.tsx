@@ -29,7 +29,7 @@ const PublicHeader = () => {
   const navItems = [
     { label: refresh.header.paths, href: `${homePrefix}#caminos` },
     { label: refresh.header.how, href: `${homePrefix}#como-funciona` },
-    { label: "Skill Graph", href: `${homePrefix}#skill-graph` },
+    { label: "Mi siguiente etapa", href: `${homePrefix}#siguiente-etapa` },
     { label: refresh.header.project, href: `${homePrefix}#proyecto` },
   ];
 

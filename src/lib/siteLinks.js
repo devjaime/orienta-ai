@@ -1,4 +1,5 @@
 export const SITE_LINKS = {
+  nextStage: 'https://app.vocari.cl/mi-siguiente-etapa',
   vocationalTest: '/test',
   sampleReport: '/demo-informe',
   careerTransition: 'https://app.vocari.cl/reconversion-gratis',

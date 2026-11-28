@@ -52,7 +52,7 @@ const CareerPaths = () => {
       accent: "from-aura-violet/15 to-aura-teal/10",
       iconClass: "bg-gradient-to-br from-aura-violet to-aura-teal text-white",
       ctaLabel: refresh.paths.professionalCta,
-      ctaHref: "#skill-graph",
+      ctaHref: SITE_LINKS.nextStage,
       ctaIcon: Route,
       ctaVariant: "secondary",
     },
