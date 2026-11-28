@@ -86,6 +86,10 @@ The spec acceptance criterion for this phase: each amount distinguishes hypothes
 - Native review (RDD on): `gentle-ai review assess --base-ref origin/feat/mi-siguiente-etapa --committed-only` on `1176281` → risk `medium`, `review_due: false`, reason `under_budget`.
 - Engram mirror: pending; auto mode refuses `mem_save` because a hook rewrites its input.
 
+## Delivery
+
+- 2026-11-28: Branch pushed. Stacked PR devjaime/orienta-ai#57 opened with base `feat/mi-siguiente-etapa` (PR #56). CI and the Netlify preview only run on PRs to `main`, so #57 has no checks until its base changes.
+
 ## Next step
 
-Push `feat/mi-siguiente-etapa-escenarios` and decide how it reaches `main`: a stacked PR on top of #56, or added to #56.
+After #56 merges, change the base of #57 to `main` and read its CI.
