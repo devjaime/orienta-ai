@@ -4,10 +4,29 @@ import {
   countPlanActions,
   createStagePlan,
   describeIncomeChange,
+  evaluateScenario,
   exportStagePlan,
+  findScenarioIssue,
+  isEmptyScenario,
   parseIncomeInput,
+  validateScenarios,
+  type IncomeScenario,
   type StageProfile,
 } from "./next-stage";
+
+const TODAY = new Date("2026-11-27T12:00:00");
+
+const scenario = (overrides: Partial<IncomeScenario> = {}): IncomeScenario => ({
+  label: "Rol cercano",
+  amount: 1200000,
+  origin: "hipotesis",
+  basis: "neto",
+  schedule: "completa",
+  location: "",
+  source: "",
+  date: "",
+  ...overrides,
+});
 
 const profile: StageProfile = {
   role: "Coordinación de operaciones",
@@ -23,7 +42,7 @@ const profile: StageProfile = {
   constraint: "Horario compatible con cuidados",
   currentIncome: 1500000,
   minimumIncome: 1300000,
-  scenarioIncome: 1200000,
+  scenarios: [scenario()],
 };
 
 describe("Comparación de ingresos declarados", () => {
@@ -63,7 +82,171 @@ describe("Comparación de ingresos declarados", () => {
   );
 });
 
+describe("Validación de escenarios de ingreso", () => {
+  it("ignora filas completamente vacías", () => {
+    const empty = scenario({ label: "", amount: null });
+    expect(isEmptyScenario(empty)).toBe(true);
+    expect(isEmptyScenario(scenario())).toBe(false);
+    expect(() => validateScenarios([empty, scenario()], TODAY)).not.toThrow();
+  });
+  it("exige nombre cuando hay monto y lo nombra como Escenario N", () => {
+    expect(() =>
+      validateScenarios([scenario(), scenario({ label: " " })], TODAY),
+    ).toThrow(/Escenario 2.*nombre/i);
+  });
+  it("permite como máximo tres escenarios", () => {
+    const four = [scenario(), scenario(), scenario(), scenario()];
+    expect(() => validateScenarios(four, TODAY)).toThrow(/tres escenarios/i);
+  });
+  it.each([
+    { field: "label", value: "x".repeat(81) },
+    { field: "location", value: "x".repeat(81) },
+    { field: "source", value: "x".repeat(201) },
+  ])(
+    "rechaza $field demasiado largo y nombra el escenario",
+    ({ field, value }) => {
+      expect(() =>
+        validateScenarios([scenario({ [field]: value })], TODAY),
+      ).toThrow(/Rol cercano|Escenario 1/);
+      expect(
+        findScenarioIssue([scenario({ [field]: value })], TODAY),
+      ).toMatchObject({
+        index: 0,
+        field,
+      });
+    },
+  );
+  it.each(["oferta", "publicado"] as const)(
+    "exige fuente y fecha para %s",
+    (origin) => {
+      expect(() =>
+        validateScenarios([scenario({ origin, date: "2026-11-01" })], TODAY),
+      ).toThrow(/Rol cercano.*fuente/i);
+      expect(() =>
+        validateScenarios([scenario({ origin, source: "Carta" })], TODAY),
+      ).toThrow(/Rol cercano.*fecha/i);
+      expect(findScenarioIssue([scenario({ origin })], TODAY)).toMatchObject({
+        index: 0,
+        field: "source",
+      });
+    },
+  );
+  it("acepta oferta con fuente y fecha válidas, y la hipótesis sin ellas", () => {
+    expect(() =>
+      validateScenarios(
+        [scenario({ origin: "oferta", source: "Carta", date: "2026-11-01" })],
+        TODAY,
+      ),
+    ).not.toThrow();
+    expect(() => validateScenarios([scenario()], TODAY)).not.toThrow();
+  });
+  it("rechaza fechas futuras o inexistentes", () => {
+    const base = { origin: "oferta" as const, source: "Carta" };
+    expect(() =>
+      validateScenarios([scenario({ ...base, date: "2026-11-28" })], TODAY),
+    ).toThrow(/fecha.*futura/i);
+    expect(() =>
+      validateScenarios([scenario({ ...base, date: "2026-02-31" })], TODAY),
+    ).toThrow(/fecha/i);
+    expect(() =>
+      validateScenarios([scenario({ ...base, date: "2026-11-27" })], TODAY),
+    ).not.toThrow();
+  });
+  it("aplica las reglas de monto de compareIncome", () => {
+    expect(() => validateScenarios([scenario({ amount: -5 })], TODAY)).toThrow(
+      /Rol cercano.*monto/i,
+    );
+    expect(() =>
+      validateScenarios([scenario({ amount: 1_000_000_001 })], TODAY),
+    ).toThrow(/monto/i);
+  });
+});
+
+describe("Comparación por escenario", () => {
+  it("compara solo escenarios netos", () => {
+    expect(evaluateScenario(scenario(), profile, TODAY)).toMatchObject({
+      comparable: true,
+      gap: 100000,
+      change: -300000,
+      changePercent: -20,
+      stale: false,
+    });
+  });
+  it("nunca compara un escenario bruto", () => {
+    expect(
+      evaluateScenario(scenario({ basis: "bruto" }), profile, TODAY),
+    ).toMatchObject({
+      comparable: false,
+      gap: null,
+      change: null,
+      changePercent: null,
+    });
+  });
+  it("marca como desactualizado solo a más de 180 días", () => {
+    const at = (date: string) =>
+      evaluateScenario(
+        scenario({ origin: "oferta", source: "Carta", date }),
+        profile,
+        TODAY,
+      ).stale;
+    expect(at("2026-05-31")).toBe(false); // 180 días
+    expect(at("2026-05-30")).toBe(true); // 181 días
+    expect(evaluateScenario(scenario(), profile, TODAY).stale).toBe(false);
+  });
+});
+
 describe("Plan de siguiente etapa", () => {
+  it("la acción de ingresos pide una referencia neta si ningún escenario es comparable", () => {
+    const plan = createStagePlan(
+      {
+        ...profile,
+        scenarios: [scenario({ basis: "bruto" }), scenario({ amount: null })],
+      },
+      TODAY,
+    );
+    expect(plan.milestones[2].actions[1]).toContain(
+      "referencia de ingreso neto",
+    );
+  });
+  it("nombra el escenario que alcanza el mínimo", () => {
+    const plan = createStagePlan(
+      {
+        ...profile,
+        scenarios: [
+          scenario({ label: "Muy lejos", amount: 900000 }),
+          scenario({ label: "Alcanza", amount: 1400000 }),
+        ],
+      },
+      TODAY,
+    );
+    expect(plan.milestones[2].actions[1]).toContain("Alcanza");
+    expect(plan.milestones[2].actions[1]).toContain("alcanza tu mínimo");
+  });
+  it("nombra el escenario con menor brecha y la indica", () => {
+    const plan = createStagePlan(
+      {
+        ...profile,
+        scenarios: [
+          scenario({ label: "A", amount: 1000000 }),
+          scenario({ label: "B", amount: 1200000 }),
+          scenario({ label: "C", amount: 1100000, basis: "bruto" }),
+        ],
+      },
+      TODAY,
+    );
+    const action = plan.milestones[2].actions[1];
+    expect(action).toContain("«B»");
+    expect(action).toContain("100.000");
+    expect(plan.scenarios).toHaveLength(3);
+  });
+  it("rechaza un escenario inválido al crear el plan", () => {
+    expect(() =>
+      createStagePlan(
+        { ...profile, scenarios: [scenario({ origin: "oferta" })] },
+        TODAY,
+      ),
+    ).toThrow(/fuente/i);
+  });
   it("adapta el primer paso a una persona sin empleo y el ritmo al tiempo disponible", () => {
     const result = createStagePlan({ ...profile, employed: false, hours: 1 });
     expect(result.milestones[0].actions[0]).toContain("vacante");
@@ -90,14 +273,48 @@ describe("Plan de siguiente etapa", () => {
     expect(() => createStagePlan({ ...profile, hours: 0 })).toThrow();
   });
   it("exporta las respuestas, límites y acciones marcadas", () => {
-    const exported = exportStagePlan(profile, ["0-0", "2-2"]);
+    const exported = exportStagePlan(profile, ["0-0", "2-2"], TODAY);
     expect(exported.match(/- \[x\]/g)).toHaveLength(2);
     expect(exported).toContain(profile.achievement);
     expect(exported).toContain("no estimación de Vocari");
     expect(exported).toContain("https://www.ilo.org/");
   });
+  it("exporta cada escenario con todos sus atributos", () => {
+    const exported = exportStagePlan(
+      {
+        ...profile,
+        scenarios: [
+          scenario(),
+          scenario({
+            label: "Oferta antigua",
+            origin: "oferta",
+            basis: "bruto",
+            schedule: "parcial",
+            location: "Remoto",
+            source: "Carta de oferta",
+            date: "2026-01-10",
+          }),
+        ],
+      },
+      [],
+      TODAY,
+    );
+    expect(exported).toContain("Escenario 1: Rol cercano");
+    expect(exported).toContain("Escenario 2: Oferta antigua");
+    expect(exported).toContain("Moneda: CLP");
+    expect(exported).toContain("Procedencia: Oferta recibida");
+    expect(exported).toContain("Base: Bruto");
+    expect(exported).toContain("Jornada: Jornada parcial");
+    expect(exported).toContain("Lugar o modalidad: Remoto");
+    expect(exported).toContain("Fuente: Carta de oferta");
+    expect(exported).toContain("Fecha: 2026-01-10");
+    expect(exported).toContain("posiblemente desactualizado");
+    expect(exported).toContain("Brecha frente al mínimo: $100.000");
+    expect(exported).toContain("no se compara con el ingreso neto");
+    expect(exported).toContain("no estimación de Vocari");
+  });
   it("exporta la diferencia de ingresos en lenguaje legible", () => {
-    expect(exportStagePlan(profile)).toContain(
+    expect(exportStagePlan(profile, [], TODAY)).toContain(
       "Diferencia frente al actual: $300.000 menos al mes (\u221220,0 %)",
     );
   });

@@ -14,7 +14,220 @@ export interface StageProfile {
   constraint: string;
   currentIncome: number | null;
   minimumIncome: number | null;
-  scenarioIncome: number | null;
+  scenarios: IncomeScenario[];
+}
+
+export type ScenarioOrigin = "hipotesis" | "oferta" | "publicado";
+export type ScenarioBasis = "neto" | "bruto";
+export type ScenarioSchedule = "completa" | "parcial" | "por_proyecto";
+export type ScenarioField = "label" | "amount" | "location" | "source" | "date";
+
+export interface IncomeScenario {
+  label: string;
+  amount: number | null;
+  origin: ScenarioOrigin;
+  basis: ScenarioBasis;
+  schedule: ScenarioSchedule;
+  location: string;
+  source: string;
+  /** Empty string or YYYY-MM-DD. */
+  date: string;
+}
+
+export const MAX_SCENARIOS = 3;
+export const STALE_AFTER_DAYS = 180;
+export const SCENARIO_LIMITS = {
+  label: 80,
+  location: 80,
+  source: 200,
+} as const;
+
+export const ORIGIN_LABELS: Record<ScenarioOrigin, string> = {
+  hipotesis: "Hipótesis propia",
+  oferta: "Oferta recibida",
+  publicado: "Dato publicado",
+};
+export const BASIS_LABELS: Record<ScenarioBasis, string> = {
+  neto: "Neto (líquido)",
+  bruto: "Bruto",
+};
+export const SCHEDULE_LABELS: Record<ScenarioSchedule, string> = {
+  completa: "Jornada completa",
+  parcial: "Jornada parcial",
+  por_proyecto: "Por proyecto",
+};
+
+export const BRUTO_NOTE =
+  "Monto bruto: pide el líquido estimado antes de compararlo con tu ingreso neto.";
+export const STALE_NOTE =
+  "Dato posiblemente desactualizado: tiene más de 180 días. Confírmalo antes de decidir.";
+
+export function emptyScenario(): IncomeScenario {
+  return {
+    label: "",
+    amount: null,
+    origin: "hipotesis",
+    basis: "neto",
+    schedule: "completa",
+    location: "",
+    source: "",
+    date: "",
+  };
+}
+
+export function isEmptyScenario(scenario: IncomeScenario): boolean {
+  return (
+    scenario.label.trim() === "" &&
+    scenario.amount === null &&
+    scenario.location.trim() === "" &&
+    scenario.source.trim() === "" &&
+    scenario.date === ""
+  );
+}
+
+export function scenarioName(scenario: IncomeScenario, index: number): string {
+  return scenario.label.trim() || `Escenario ${index + 1}`;
+}
+
+function parseIsoDate(value: string): Date | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!match) return null;
+  const [year, month, day] = [
+    Number(match[1]),
+    Number(match[2]),
+    Number(match[3]),
+  ];
+  const date = new Date(Date.UTC(year, month - 1, day));
+  if (
+    date.getUTCFullYear() !== year ||
+    date.getUTCMonth() !== month - 1 ||
+    date.getUTCDate() !== day
+  ) {
+    return null;
+  }
+  return date;
+}
+
+function todayUtc(today: Date): number {
+  return Date.UTC(today.getFullYear(), today.getMonth(), today.getDate());
+}
+
+export interface ScenarioIssue {
+  /** Index within the list given (empty rows included), or null for list-level issues. */
+  index: number | null;
+  field: ScenarioField | null;
+  message: string;
+}
+
+export function findScenarioIssue(
+  scenarios: IncomeScenario[],
+  today: Date = new Date(),
+): ScenarioIssue | null {
+  if (scenarios.length > MAX_SCENARIOS) {
+    return {
+      index: null,
+      field: null,
+      message: `Compara como máximo ${["", "un", "dos", "tres"][MAX_SCENARIOS]} escenarios a la vez.`,
+    };
+  }
+  for (const [index, scenario] of scenarios.entries()) {
+    if (isEmptyScenario(scenario)) continue;
+    const name =
+      scenario.label.trim().length > SCENARIO_LIMITS.label
+        ? `Escenario ${index + 1}`
+        : scenarioName(scenario, index);
+    const issue = (field: ScenarioField, text: string): ScenarioIssue => ({
+      index,
+      field,
+      message: `Revisa «${name}»: ${text}`,
+    });
+    const label = scenario.label.trim();
+    if (scenario.amount !== null && label === "") {
+      return issue("label", "indica el nombre del escenario.");
+    }
+    if (label.length > SCENARIO_LIMITS.label) {
+      return issue(
+        "label",
+        `el nombre admite hasta ${SCENARIO_LIMITS.label} caracteres.`,
+      );
+    }
+    if (
+      scenario.amount !== null &&
+      (!Number.isFinite(scenario.amount) ||
+        scenario.amount < 0 ||
+        scenario.amount > 1_000_000_000)
+    ) {
+      return issue(
+        "amount",
+        "el monto debe estar entre 0 y 1.000.000.000 CLP.",
+      );
+    }
+    if (scenario.location.trim().length > SCENARIO_LIMITS.location) {
+      return issue(
+        "location",
+        `el lugar admite hasta ${SCENARIO_LIMITS.location} caracteres.`,
+      );
+    }
+    const source = scenario.source.trim();
+    if (source.length > SCENARIO_LIMITS.source) {
+      return issue(
+        "source",
+        `la fuente admite hasta ${SCENARIO_LIMITS.source} caracteres.`,
+      );
+    }
+    const needsEvidence = scenario.origin !== "hipotesis";
+    if (needsEvidence && source === "") {
+      return issue(
+        "source",
+        "indica la fuente de una oferta o un dato publicado.",
+      );
+    }
+    if (scenario.date === "") {
+      if (needsEvidence) {
+        return issue(
+          "date",
+          "indica la fecha de una oferta o un dato publicado.",
+        );
+      }
+    } else {
+      const parsed = parseIsoDate(scenario.date);
+      if (parsed === null) {
+        return issue("date", "la fecha no es válida.");
+      }
+      if (parsed.getTime() > todayUtc(today)) {
+        return issue("date", "la fecha no puede ser futura.");
+      }
+    }
+  }
+  return null;
+}
+
+export function validateScenarios(
+  scenarios: IncomeScenario[],
+  today: Date = new Date(),
+): void {
+  const issue = findScenarioIssue(scenarios, today);
+  if (issue) throw new Error(issue.message);
+}
+
+export function evaluateScenario(
+  scenario: IncomeScenario,
+  profile: Pick<StageProfile, "currentIncome" | "minimumIncome">,
+  today: Date = new Date(),
+) {
+  const comparable = scenario.basis === "neto" && scenario.amount !== null;
+  const comparison = comparable
+    ? compareIncome(
+        profile.currentIncome,
+        profile.minimumIncome,
+        scenario.amount,
+      )
+    : { gap: null, change: null, changePercent: null };
+  const parsed = scenario.date === "" ? null : parseIsoDate(scenario.date);
+  const stale =
+    parsed !== null &&
+    (todayUtc(today) - parsed.getTime()) / 86_400_000 > STALE_AFTER_DAYS;
+  return { scenario, comparable, ...comparison, stale };
 }
 
 export const TRANSITION_ROUTES = {
@@ -122,7 +335,10 @@ export function compareIncome(
   };
 }
 
-export function createStagePlan(profile: StageProfile) {
+export function createStagePlan(
+  profile: StageProfile,
+  today: Date = new Date(),
+) {
   for (const value of [
     profile.role,
     profile.audience,
@@ -144,11 +360,14 @@ export function createStagePlan(profile: StageProfile) {
   }
   const route = TRANSITION_ROUTES[profile.route];
   const task = TASK_GUIDANCE[profile.taskKind];
-  const income = compareIncome(
-    profile.currentIncome,
-    profile.minimumIncome,
-    profile.scenarioIncome,
-  );
+  validateScenarios(profile.scenarios, today);
+  const scenarios = profile.scenarios
+    .map((scenario, index) => ({
+      ...evaluateScenario(scenario, profile, today),
+      name: scenarioName(scenario, index),
+    }))
+    .filter(({ scenario }) => !isEmptyScenario(scenario));
+  const incomeAction = describeIncomeAction(scenarios);
   const cadence =
     profile.hours <= 2
       ? "Trabaja en bloques de 30 minutos y completa una acción por vez. Ajusta los hitos si necesitas más tiempo."
@@ -182,16 +401,31 @@ export function createStagePlan(profile: StageProfile) {
       title: "Decidir con evidencia",
       actions: [
         "Pide retroalimentación sobre tu caso y tu presentación profesional a dos contactos.",
-        income.gap === null
-          ? "Obtén una referencia de ingreso neto verificable y compárala con el mínimo que necesitas."
-          : income.gap > 0
-            ? `El escenario deja una brecha mensual de ${formatCLP(income.gap)} frente a tu mínimo. Revisa condiciones y alternativas antes de comprometer un cambio.`
-            : "El escenario alcanza tu mínimo declarado. Verifica estabilidad, jornada, beneficios y costos antes de decidir.",
+        incomeAction,
         `Elige continuar, ajustar o pausar el experimento. ${profile.constraint.trim() ? `Respeta esta condición: ${profile.constraint.trim()}` : "Revisa si el ritmo es compatible con tus responsabilidades y bienestar."}`,
       ],
     },
   ];
-  return { route, task, income, headline, pitch, milestones, cadence };
+  return { route, task, scenarios, headline, pitch, milestones, cadence };
+}
+
+function describeIncomeAction(
+  scenarios: { name: string; gap: number | null }[],
+): string {
+  const withGap = scenarios.filter(
+    (item): item is { name: string; gap: number } => item.gap !== null,
+  );
+  if (withGap.length === 0) {
+    return "Obtén una referencia de ingreso neto verificable y compárala con el mínimo que necesitas.";
+  }
+  const reaching = withGap.find((item) => item.gap === 0);
+  if (reaching) {
+    return `El escenario «${reaching.name}» alcanza tu mínimo declarado. Verifica estabilidad, jornada, beneficios y costos antes de decidir.`;
+  }
+  const closest = withGap.reduce((best, item) =>
+    item.gap < best.gap ? item : best,
+  );
+  return `El escenario «${closest.name}» es el de menor brecha: ${formatCLP(closest.gap)} mensuales frente a tu mínimo. Revisa condiciones y alternativas antes de comprometer un cambio.`;
 }
 
 export function formatCLP(amount: number) {
@@ -224,8 +458,9 @@ export function describeIncomeChange(
 export function exportStagePlan(
   profile: StageProfile,
   completed: string[] = [],
+  today: Date = new Date(),
 ) {
-  const plan = createStagePlan(profile);
+  const plan = createStagePlan(profile, today);
   const amount = (value: number | null) =>
     value === null ? "Sin informar" : formatCLP(value);
   return [
@@ -241,9 +476,30 @@ export function exportStagePlan(
     "## Comparación de ingresos netos mensuales · CLP",
     `Ingreso actual: ${amount(profile.currentIncome)}`,
     `Mínimo necesario: ${amount(profile.minimumIncome)}`,
-    `Escenario ingresado por ti (no estimación de Vocari): ${amount(profile.scenarioIncome)}`,
-    `Brecha frente al mínimo: ${amount(plan.income.gap)}`,
-    `Diferencia frente al actual: ${describeIncomeChange(plan.income.change, plan.income.changePercent) ?? "Sin informar"}`,
+    "Escenarios ingresados por ti (no estimación de Vocari):",
+    ...(plan.scenarios.length === 0
+      ? ["Sin escenarios informados"]
+      : plan.scenarios.flatMap((item, index) => [
+          "",
+          `### Escenario ${index + 1}: ${item.name}`,
+          `Monto mensual: ${amount(item.scenario.amount)}`,
+          "Moneda: CLP",
+          `Procedencia: ${ORIGIN_LABELS[item.scenario.origin]}`,
+          `Base: ${item.scenario.basis === "neto" ? "Neto" : "Bruto"}`,
+          `Jornada: ${SCHEDULE_LABELS[item.scenario.schedule]}`,
+          `Lugar o modalidad: ${item.scenario.location.trim() || "Sin informar"}`,
+          `Fuente: ${item.scenario.source.trim() || "Sin informar"}`,
+          `Fecha: ${item.scenario.date || "Sin informar"}`,
+          ...(item.stale ? [STALE_NOTE] : []),
+          ...(item.scenario.basis === "bruto"
+            ? [
+                "Monto bruto: no se compara con el ingreso neto; pide el líquido estimado.",
+              ]
+            : [
+                `Brecha frente al mínimo: ${amount(item.gap)}`,
+                `Diferencia frente al actual: ${describeIncomeChange(item.change, item.changePercent) ?? "Sin informar"}`,
+              ]),
+        ])),
     "",
     "## Borrador de marca personal",
     plan.headline,
