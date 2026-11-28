@@ -202,6 +202,25 @@ export function formatCLP(amount: number) {
   }).format(amount);
 }
 
+export function describeIncomeChange(
+  change: number | null,
+  changePercent: number | null,
+): string | null {
+  if (change === null) return null;
+  if (change === 0) return "Sin diferencia (0,0 %)";
+  const amount = formatCLP(Math.abs(change));
+  const direction = change < 0 ? "menos" : "más";
+  if (changePercent === null) {
+    return `${amount} ${direction} al mes (sin porcentaje porque el ingreso actual es cero)`;
+  }
+  const percent = new Intl.NumberFormat("es-CL", {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+  }).format(Math.abs(changePercent));
+  const sign = changePercent < 0 ? "\u2212" : "+";
+  return `${amount} ${direction} al mes (${sign}${percent} %)`;
+}
+
 export function exportStagePlan(
   profile: StageProfile,
   completed: string[] = [],
@@ -224,7 +243,7 @@ export function exportStagePlan(
     `Mínimo necesario: ${amount(profile.minimumIncome)}`,
     `Escenario ingresado por ti (no estimación de Vocari): ${amount(profile.scenarioIncome)}`,
     `Brecha frente al mínimo: ${amount(plan.income.gap)}`,
-    `Diferencia frente al actual: ${amount(plan.income.change)}`,
+    `Diferencia frente al actual: ${describeIncomeChange(plan.income.change, plan.income.changePercent) ?? "Sin informar"}`,
     "",
     "## Borrador de marca personal",
     plan.headline,

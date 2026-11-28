@@ -3,6 +3,7 @@ import {
   compareIncome,
   countPlanActions,
   createStagePlan,
+  describeIncomeChange,
   exportStagePlan,
   parseIncomeInput,
   type StageProfile,
@@ -94,6 +95,35 @@ describe("Plan de siguiente etapa", () => {
     expect(exported).toContain(profile.achievement);
     expect(exported).toContain("no estimación de Vocari");
     expect(exported).toContain("https://www.ilo.org/");
+  });
+  it("exporta la diferencia de ingresos en lenguaje legible", () => {
+    expect(exportStagePlan(profile)).toContain(
+      "Diferencia frente al actual: $300.000 menos al mes (\u221220,0 %)",
+    );
+  });
+});
+
+describe("Diferencia frente al ingreso actual", () => {
+  it("describe una baja con signo menos tipográfico y coma decimal", () => {
+    expect(describeIncomeChange(-300000, -20)).toBe(
+      "$300.000 menos al mes (\u221220,0 %)",
+    );
+  });
+  it("describe un aumento", () => {
+    expect(describeIncomeChange(100000, 6.666)).toBe(
+      "$100.000 más al mes (+6,7 %)",
+    );
+  });
+  it("describe la ausencia de diferencia", () => {
+    expect(describeIncomeChange(0, 0)).toBe("Sin diferencia (0,0 %)");
+  });
+  it("aclara cuando no hay porcentaje", () => {
+    expect(describeIncomeChange(-50000, null)).toBe(
+      "$50.000 menos al mes (sin porcentaje porque el ingreso actual es cero)",
+    );
+  });
+  it("devuelve null sin datos", () => {
+    expect(describeIncomeChange(null, null)).toBeNull();
   });
 });
 

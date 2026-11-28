@@ -3,7 +3,7 @@ import Link from "next/link";
 import NextStagePlanner from "@/components/reconversion/NextStagePlanner";
 
 export const metadata: Metadata = {
-  title: "Mi siguiente etapa · Reconversión laboral después de los 50 | Vocari",
+  title: "Mi siguiente etapa · Reconversión laboral después de los 50",
   description:
     "Construye un plan de reconversión con tu experiencia: compara ingresos, prepara tu marca personal y explora cómo trabajar con IA. Gratis y sin registro.",
 };

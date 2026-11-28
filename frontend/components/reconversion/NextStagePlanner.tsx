@@ -5,6 +5,7 @@ import { ArrowRight, Download, RotateCcw } from "lucide-react";
 import {
   countPlanActions,
   createStagePlan,
+  describeIncomeChange,
   exportStagePlan,
   formatCLP,
   parseIncomeInput,
@@ -426,10 +427,10 @@ export default function NextStagePlanner() {
             {plan.income.change !== null && (
               <p className="mt-2">
                 Diferencia frente al ingreso actual:{" "}
-                {formatCLP(plan.income.change)}
-                {plan.income.changePercent !== null
-                  ? ` (${plan.income.changePercent.toFixed(1)} %)`
-                  : " (sin porcentaje porque el ingreso actual es cero)"}
+                {describeIncomeChange(
+                  plan.income.change,
+                  plan.income.changePercent,
+                )}
                 .
               </p>
             )}
