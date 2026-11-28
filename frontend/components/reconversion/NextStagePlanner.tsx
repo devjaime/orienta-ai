@@ -1,16 +1,30 @@
 "use client";
 
 import { useRef, useState, type FormEvent } from "react";
-import { ArrowRight, Download, RotateCcw } from "lucide-react";
+import { ArrowRight, Download, Plus, RotateCcw, Trash2 } from "lucide-react";
 import {
+  BASIS_LABELS,
+  BRUTO_NOTE,
   countPlanActions,
   createStagePlan,
   describeIncomeChange,
+  emptyScenario,
   exportStagePlan,
+  findScenarioIssue,
   formatCLP,
+  formatScenarioDate,
+  MAX_SCENARIOS,
+  ORIGIN_LABELS,
   parseIncomeInput,
+  SCENARIO_LIMITS,
+  SCHEDULE_LABELS,
+  STALE_NOTE,
   TASK_GUIDANCE,
   TRANSITION_ROUTES,
+  type IncomeScenario,
+  type ScenarioBasis,
+  type ScenarioOrigin,
+  type ScenarioSchedule,
   type StageProfile,
   type RouteId,
   type TaskKind,
@@ -31,12 +45,17 @@ const INCOME_FIELDS = [
     label: "Mínimo que necesitas mantener",
     placeholder: "Ej.: 1.300.000",
   },
-  {
-    name: "scenarioIncome",
-    label: "Ingreso del escenario a evaluar",
-    placeholder: "Ej.: 1.200.000",
-  },
 ] as const;
+
+function scenarioFieldName(key: number, field: string) {
+  return `scenario-${key}-${field}`;
+}
+
+function todayIso() {
+  const now = new Date();
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
 
 export default function NextStagePlanner() {
   const [profile, setProfile] = useState<StageProfile | null>(null);
@@ -44,6 +63,8 @@ export default function NextStagePlanner() {
   const [errorField, setErrorField] = useState("");
   const [completed, setCompleted] = useState<string[]>([]);
   const [notice, setNotice] = useState("");
+  const [scenarioKeys, setScenarioKeys] = useState<number[]>([0]);
+  const nextKey = useRef(1);
   const resultRef = useRef<HTMLElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
   const plan = profile ? createStagePlan(profile) : null;
@@ -64,6 +85,42 @@ export default function NextStagePlanner() {
         return;
       }
     }
+    const scenarios: IncomeScenario[] = [];
+    for (const [index, key] of scenarioKeys.entries()) {
+      const field = (name: string) => scenarioFieldName(key, name);
+      const label = text(field("label"));
+      let amount: number | null;
+      try {
+        amount = parseIncomeInput(
+          String(data.get(field("amount")) ?? ""),
+          `Monto de ${label || `Escenario ${index + 1}`}`,
+        );
+      } catch (cause) {
+        fail(cause, field("amount"));
+        return;
+      }
+      scenarios.push({
+        ...emptyScenario(),
+        label,
+        amount,
+        origin: text(field("origin")) as ScenarioOrigin,
+        basis: text(field("basis")) as ScenarioBasis,
+        schedule: text(field("schedule")) as ScenarioSchedule,
+        location: text(field("location")),
+        source: text(field("source")),
+        date: text(field("date")),
+      });
+    }
+    const issue = findScenarioIssue(scenarios);
+    if (issue) {
+      fail(
+        new Error(issue.message),
+        issue.index !== null && issue.field
+          ? scenarioFieldName(scenarioKeys[issue.index], issue.field)
+          : "",
+      );
+      return;
+    }
     const next: StageProfile = {
       role: text("role"),
       audience: text("audience"),
@@ -77,7 +134,7 @@ export default function NextStagePlanner() {
       constraint: text("constraint"),
       currentIncome: amounts.currentIncome,
       minimumIncome: amounts.minimumIncome,
-      scenarioIncome: amounts.scenarioIncome,
+      scenarios,
     };
     try {
       createStagePlan(next);
@@ -103,10 +160,50 @@ export default function NextStagePlanner() {
     );
     setErrorField(field);
     if (field) {
-      formRef.current
-        ?.querySelector<HTMLInputElement>(`[name="${field}"]`)
-        ?.focus();
+      focusField(field);
     }
+  }
+
+  function focusField(name: string) {
+    formRef.current?.querySelector<HTMLElement>(`[name="${name}"]`)?.focus();
+  }
+
+  function invalidateAnswers(message: string) {
+    if (profile) {
+      setProfile(null);
+      setCompleted([]);
+      setNotice(message);
+    }
+  }
+
+  function addScenario() {
+    if (scenarioKeys.length >= MAX_SCENARIOS) return;
+    const key = nextKey.current++;
+    setScenarioKeys((keys) => [...keys, key]);
+    invalidateAnswers(
+      "Actualizaste tus respuestas. Genera el plan nuevamente para ver los cambios.",
+    );
+    requestAnimationFrame(() => focusField(scenarioFieldName(key, "label")));
+  }
+
+  function removeScenario(key: number) {
+    if (scenarioKeys.length <= 1) return;
+    const position = scenarioKeys.indexOf(key);
+    const neighbour = scenarioKeys[position + 1] ?? scenarioKeys[position - 1];
+    setScenarioKeys((keys) => keys.filter((item) => item !== key));
+    if (errorField.startsWith(`scenario-${key}-`)) {
+      setError("");
+      setErrorField("");
+    }
+    invalidateAnswers(
+      "Actualizaste tus respuestas. Genera el plan nuevamente para ver los cambios.",
+    );
+    setNotice(
+      `Escenario ${position + 1} quitado. Genera el plan nuevamente para ver los cambios.`,
+    );
+    requestAnimationFrame(() =>
+      focusField(scenarioFieldName(neighbour, "label")),
+    );
   }
 
   function clearAll() {
@@ -115,6 +212,7 @@ export default function NextStagePlanner() {
     setError("");
     setErrorField("");
     setNotice("Respuestas borradas de esta página.");
+    setScenarioKeys([nextKey.current++]);
     formRef.current?.reset();
     formRef.current?.querySelector("input")?.focus();
   }
@@ -156,18 +254,15 @@ export default function NextStagePlanner() {
           const target: EventTarget = event.target;
           if (
             errorField &&
-            target instanceof HTMLInputElement &&
+            (target instanceof HTMLInputElement ||
+              target instanceof HTMLSelectElement) &&
             target.name === errorField
           ) {
             setErrorField("");
           }
-          if (profile) {
-            setProfile(null);
-            setCompleted([]);
-            setNotice(
-              "Actualizaste tus respuestas. Genera el plan nuevamente para ver los cambios.",
-            );
-          }
+          invalidateAnswers(
+            "Actualizaste tus respuestas. Genera el plan nuevamente para ver los cambios.",
+          );
         }}
         className="space-y-6"
       >
@@ -238,12 +333,12 @@ export default function NextStagePlanner() {
             2. Tus ingresos, con claridad
           </legend>
           <p id="income-help" className="mb-6 text-aura-muted">
-            Opcional. Usa montos netos mensuales en pesos chilenos (CLP);
-            puedes escribirlos con o sin puntos de miles (ej.: 1.500.000). El
-            escenario lo ingresas tú: puede ser una oferta o una hipótesis.
-            Vocari no estima sueldos de mercado.
+            Opcional. Usa montos netos mensuales en pesos chilenos (CLP); puedes
+            escribirlos con o sin puntos de miles (ej.: 1.500.000). Los
+            escenarios los ingresas tú: pueden ser una oferta, un dato publicado
+            o una hipótesis. Vocari no estima sueldos de mercado.
           </p>
-          <div className="grid gap-5 md:grid-cols-3">
+          <div className="grid gap-5 md:grid-cols-2">
             {INCOME_FIELDS.map((field) => {
               const invalid = errorField === field.name;
               return (
@@ -265,6 +360,38 @@ export default function NextStagePlanner() {
               );
             })}
           </div>
+          <fieldset className="mt-8 space-y-5">
+            <legend className="text-lg font-bold">
+              Escenarios a comparar (hasta {MAX_SCENARIOS})
+            </legend>
+            <p id="scenario-help" className="text-sm text-aura-muted">
+              Cada escenario indica de dónde viene el monto. Una oferta o un
+              dato publicado requiere fuente y fecha. Solo los montos netos se
+              comparan con tu ingreso.
+            </p>
+            {scenarioKeys.map((key, index) => (
+              <ScenarioRow
+                key={key}
+                id={key}
+                index={index}
+                canRemove={scenarioKeys.length > 1}
+                invalidField={
+                  errorField.startsWith(`scenario-${key}-`)
+                    ? errorField.slice(`scenario-${key}-`.length)
+                    : ""
+                }
+                onRemove={() => removeScenario(key)}
+              />
+            ))}
+            <button
+              type="button"
+              className="aura-button-secondary"
+              disabled={scenarioKeys.length >= MAX_SCENARIOS}
+              onClick={addScenario}
+            >
+              <Plus size={18} aria-hidden="true" /> Agregar escenario
+            </button>
+          </fieldset>
         </fieldset>
         <fieldset className={panelClass}>
           <legend className="px-2 text-xl font-bold">
@@ -397,17 +524,17 @@ export default function NextStagePlanner() {
           </div>
           <article className={panelClass}>
             <h3 className="text-xl font-bold">
-              ¿Este escenario cuida el ingreso que necesitas?
+              ¿Estos escenarios cuidan el ingreso que necesitas?
             </h3>
             <p className="mt-2 text-sm text-aura-muted">
               Cálculo con tus montos, en CLP netos mensuales. No incluye
               inflación, beneficios, costos de formación ni variaciones futuras.
+              No es una estimación de Vocari ni una recomendación de escenario.
             </p>
-            <dl className="my-5 grid gap-5 sm:grid-cols-3">
+            <dl className="my-5 grid gap-5 sm:grid-cols-2">
               {[
                 ["Actual", profile.currentIncome],
                 ["Mínimo necesario", profile.minimumIncome],
-                ["Escenario ingresado por ti", profile.scenarioIncome],
               ].map(([label, value]) => (
                 <div key={String(label)}>
                   <dt className="text-sm text-aura-muted">{label}</dt>
@@ -417,23 +544,76 @@ export default function NextStagePlanner() {
                 </div>
               ))}
             </dl>
-            <p className="font-semibold">
-              {plan.income.gap === null
-                ? "Completa el mínimo y el escenario para calcular la brecha. Puedes hacerlo arriba."
-                : plan.income.gap > 0
-                  ? `Faltan ${formatCLP(plan.income.gap)} al mes para alcanzar tu mínimo.`
-                  : "El escenario alcanza tu mínimo declarado; aún debes validar sus condiciones."}
-            </p>
-            {plan.income.change !== null && (
-              <p className="mt-2">
-                Diferencia frente al ingreso actual:{" "}
-                {describeIncomeChange(
-                  plan.income.change,
-                  plan.income.changePercent,
-                )}
-                .
+            {plan.scenarios.length === 0 && (
+              <p className="font-semibold">
+                No ingresaste escenarios. Puedes agregarlos arriba para
+                compararlos.
               </p>
             )}
+            <div className="grid gap-4 lg:grid-cols-3">
+              {plan.scenarios.map((item, index) => (
+                <section
+                  key={index}
+                  aria-label={`Escenario ${index + 1}: ${item.name}`}
+                  className="rounded-2xl border border-aura-primary/15 p-4"
+                >
+                  <h4 className="text-lg font-bold">
+                    Escenario {index + 1}: {item.name}
+                  </h4>
+                  <p className="mt-1 text-xl font-bold">
+                    {item.scenario.amount === null
+                      ? "Sin monto"
+                      : `${formatCLP(item.scenario.amount)} CLP`}
+                  </p>
+                  <dl className="mt-3 space-y-1 text-sm">
+                    {[
+                      ["Procedencia", ORIGIN_LABELS[item.scenario.origin]],
+                      ["Base", BASIS_LABELS[item.scenario.basis]],
+                      ["Jornada", SCHEDULE_LABELS[item.scenario.schedule]],
+                      [
+                        "Lugar o modalidad",
+                        item.scenario.location || "Sin informar",
+                      ],
+                      ["Fuente", item.scenario.source || "Sin informar"],
+                      ["Fecha", formatScenarioDate(item.scenario.date)],
+                    ].map(([label, value]) => (
+                      <div key={label} className="flex flex-wrap gap-x-2">
+                        <dt className="text-aura-muted">{label}:</dt>
+                        <dd className="break-words font-medium">{value}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                  {item.stale && (
+                    <p className="mt-3 text-sm font-medium text-amber-800">
+                      {STALE_NOTE}
+                    </p>
+                  )}
+                  {item.scenario.basis === "bruto" ? (
+                    <p className="mt-3 text-sm font-semibold">{BRUTO_NOTE}</p>
+                  ) : (
+                    <div className="mt-3 text-sm">
+                      <p className="font-semibold">
+                        {item.gap === null
+                          ? "Completa el mínimo y el monto para calcular la brecha."
+                          : item.gap > 0
+                            ? `Faltan ${formatCLP(item.gap)} al mes para alcanzar tu mínimo.`
+                            : "Alcanza tu mínimo declarado; aún debes validar sus condiciones."}
+                      </p>
+                      {item.change !== null && (
+                        <p className="mt-1">
+                          Diferencia frente al ingreso actual:{" "}
+                          {describeIncomeChange(
+                            item.change,
+                            item.changePercent,
+                          )}
+                          .
+                        </p>
+                      )}
+                    </div>
+                  )}
+                </section>
+              ))}
+            </div>
           </article>
           <article className={panelClass}>
             <h3 className="text-xl font-bold">
@@ -533,5 +713,121 @@ export default function NextStagePlanner() {
         </section>
       )}
     </div>
+  );
+}
+
+function ScenarioRow({
+  id,
+  index,
+  canRemove,
+  invalidField,
+  onRemove,
+}: {
+  id: number;
+  index: number;
+  canRemove: boolean;
+  invalidField: string;
+  onRemove: () => void;
+}) {
+  const number = index + 1;
+  const field = (name: string) => scenarioFieldName(id, name);
+  const props = (name: string) => ({
+    name: field(name),
+    "aria-invalid": invalidField === name ? ("true" as const) : undefined,
+    "aria-describedby":
+      invalidField === name ? "scenario-help income-error" : "scenario-help",
+    className: fieldClass,
+  });
+  return (
+    <fieldset className="rounded-2xl border border-aura-primary/15 p-4 md:p-5">
+      <legend className="px-2 font-bold">Escenario {number}</legend>
+      <div className="grid gap-5 md:grid-cols-2">
+        <label className="font-medium">
+          Nombre del escenario
+          <input
+            {...props("label")}
+            maxLength={SCENARIO_LIMITS.label}
+            autoComplete="off"
+            placeholder="Ej.: oferta de coordinación"
+          />
+        </label>
+        <label className="font-medium">
+          Monto mensual en CLP
+          <input
+            {...props("amount")}
+            type="text"
+            inputMode="numeric"
+            autoComplete="off"
+            placeholder="Ej.: 1.200.000"
+          />
+        </label>
+        <label className="font-medium">
+          Procedencia del monto
+          <select {...props("origin")} defaultValue="hipotesis">
+            {Object.entries(ORIGIN_LABELS).map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="font-medium">
+          Base del monto
+          <select {...props("basis")} defaultValue="neto">
+            {Object.entries(BASIS_LABELS).map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="font-medium">
+          Jornada
+          <select {...props("schedule")} defaultValue="completa">
+            {Object.entries(SCHEDULE_LABELS).map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="font-medium">
+          Lugar o modalidad (opcional)
+          <input
+            {...props("location")}
+            maxLength={SCENARIO_LIMITS.location}
+            autoComplete="off"
+            placeholder="Ej.: Valparaíso, remoto o híbrido"
+          />
+        </label>
+        <label className="font-medium">
+          Fuente (obligatoria si es oferta o dato publicado)
+          <input
+            {...props("source")}
+            maxLength={SCENARIO_LIMITS.source}
+            autoComplete="off"
+            placeholder="Ej.: carta de oferta o aviso de empleo"
+          />
+        </label>
+        <label className="font-medium">
+          Fecha del dato
+          <input
+            {...props("date")}
+            type="date"
+            max={todayIso()}
+            suppressHydrationWarning
+          />
+        </label>
+      </div>
+      <button
+        type="button"
+        className="aura-button-secondary mt-5"
+        disabled={!canRemove}
+        aria-label={`Quitar este escenario (Escenario ${number})`}
+        onClick={onRemove}
+      >
+        <Trash2 size={18} aria-hidden="true" /> Quitar este escenario
+      </button>
+    </fieldset>
   );
 }
