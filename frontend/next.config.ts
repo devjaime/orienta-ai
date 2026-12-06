@@ -1,4 +1,3 @@
-import path from "path";
 import type { NextConfig } from "next";
 
 const backendApiUrl =
@@ -7,11 +6,6 @@ const backendApiUrl =
   "https://vocari-api.fly.dev";
 
 const nextConfig: NextConfig = {
-  // Turbopack root to avoid multi-lockfile warning
-  turbopack: {
-    root: path.resolve(__dirname, ".."),
-  },
-
   // Proxy API requests to FastAPI backend
   async rewrites() {
     return [
@@ -41,8 +35,9 @@ const nextConfig: NextConfig = {
   // Strict mode for development
   reactStrictMode: true,
 
-  // Output standalone for Docker
-  output: "standalone",
+  // Standalone output is only for the Docker image. Vercel builds with its own
+  // adapter, which fails when standalone output is enabled.
+  output: process.env.VERCEL ? undefined : "standalone",
 };
 
 export default nextConfig;
