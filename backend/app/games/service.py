@@ -10,7 +10,20 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.common.exceptions import NotFoundError, ValidationError
-from app.games.models import Game, GameResult
+from app.games.models import Game, GameDifficulty, GameResult
+
+PROFESSIONAL_CHALLENGES_SLUG = "desafios-profesionales"
+
+# Claves que el frontend envia en metrics.extra al terminar Desafios Profesionales.
+PROFESSIONAL_CHALLENGES_SKILLS = [
+    "professional_judgment",
+    "interest_realistic",
+    "interest_investigative",
+    "interest_artistic",
+    "interest_social",
+    "interest_enterprising",
+    "interest_conventional",
+]
 
 
 async def list_games(db: AsyncSession, include_inactive: bool = False) -> list[Game]:
@@ -148,7 +161,40 @@ def calculate_skills_scores(
         scores["team_leadership"] = min(100, metrics.get("team_lead_score", 50))
         scores["conflict_resolution"] = min(100, metrics.get("conflict_score", 50))
 
+    elif game_slug == PROFESSIONAL_CHALLENGES_SLUG:
+        # Solo se puntua lo que el estudiante jugo: sin valores por defecto.
+        extra = metrics.get("extra") or {}
+        for skill in PROFESSIONAL_CHALLENGES_SKILLS:
+            value = extra.get(skill)
+            if isinstance(value, bool) or not isinstance(value, (int, float)):
+                continue
+            scores[skill] = max(0, min(100, value))
+
     return scores
+
+
+async def ensure_professional_challenges_game(db: AsyncSession) -> None:
+    """Registra Desafios Profesionales si aun no existe (idempotente por slug)."""
+    existing = await db.scalar(select(Game).where(Game.slug == PROFESSIONAL_CHALLENGES_SLUG))
+    if existing:
+        return
+
+    db.add(
+        Game(
+            name="Desafíos Profesionales",
+            slug=PROFESSIONAL_CHALLENGES_SLUG,
+            description=(
+                "Acompaña a seis profesionales y resuelve los desafíos reales de su "
+                "trabajo. Descubre qué profesiones te atraen y cómo decides."
+            ),
+            skills_evaluated=PROFESSIONAL_CHALLENGES_SKILLS,
+            duration_minutes=10,
+            difficulty=GameDifficulty.EASY,
+            config={"characters": 6, "challenges_per_character": 2},
+            is_active=True,
+        )
+    )
+    await db.commit()
 
 
 async def create_default_games(db: AsyncSession) -> None:

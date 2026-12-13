@@ -242,6 +242,17 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
                 """))
                 logger.info("Juegos de seed insertados")
 
+        # Juegos agregados despues del seed inicial: se registran por slug.
+        try:
+            from sqlalchemy.ext.asyncio import AsyncSession
+
+            from app.games.service import ensure_professional_challenges_game
+
+            async with AsyncSession(engine, expire_on_commit=False) as games_session:
+                await ensure_professional_challenges_game(games_session)
+        except Exception as games_err:
+            logger.warning("Error en seed de Desafios Profesionales", error=str(games_err)[:400])
+
         # ---------------------------------------------------------------
         # FASE 5: Seed de carreras si la tabla está vacía
         # ---------------------------------------------------------------
