@@ -16,6 +16,7 @@ import {
   Brain,
   Lightbulb,
   Users,
+  Briefcase,
   ChevronRight,
 } from "lucide-react";
 import Link from "next/link";
@@ -29,6 +30,7 @@ const GAME_ICONS: Record<string, typeof Gamepad2> = {
   "decision-simulator": Lightbulb,
   "creativity-challenge": Lightbulb,
   "teamwork-scenario": Users,
+  "desafios-profesionales": Briefcase,
 };
 
 const GAME_COLORS: Record<string, string> = {
@@ -37,6 +39,7 @@ const GAME_COLORS: Record<string, string> = {
   "decision-simulator": "bg-warning/10 text-warning",
   "creativity-challenge": "bg-error/10 text-error",
   "teamwork-scenario": "bg-success/10 text-success",
+  "desafios-profesionales": "bg-aura-violet/10 text-aura-violet",
 };
 
 const GAME_DESCRIPTIONS: Record<string, string> = {
@@ -45,6 +48,7 @@ const GAME_DESCRIPTIONS: Record<string, string> = {
   "decision-simulator": "Enfrenta escenarios de decision",
   "creativity-challenge": "Expresa tu creatividad",
   "teamwork-scenario": "Colabora en equipos simulados",
+  "desafios-profesionales": "Resuelve desafíos reales junto a seis profesionales",
 };
 
 interface NextAction {
