@@ -17,6 +17,7 @@ import {
   Lightbulb,
   Users,
   Briefcase,
+  Map as MapIcon,
   ChevronRight,
 } from "lucide-react";
 import Link from "next/link";
@@ -31,6 +32,7 @@ const GAME_ICONS: Record<string, typeof Gamepad2> = {
   "creativity-challenge": Lightbulb,
   "teamwork-scenario": Users,
   "desafios-profesionales": Briefcase,
+  "mapa-intereses": MapIcon,
 };
 
 const GAME_COLORS: Record<string, string> = {
@@ -40,6 +42,7 @@ const GAME_COLORS: Record<string, string> = {
   "creativity-challenge": "bg-error/10 text-error",
   "teamwork-scenario": "bg-success/10 text-success",
   "desafios-profesionales": "bg-aura-violet/10 text-aura-violet",
+  "mapa-intereses": "bg-success/10 text-success",
 };
 
 const GAME_DESCRIPTIONS: Record<string, string> = {
@@ -49,6 +52,7 @@ const GAME_DESCRIPTIONS: Record<string, string> = {
   "creativity-challenge": "Expresa tu creatividad",
   "teamwork-scenario": "Colabora en equipos simulados",
   "desafios-profesionales": "Resuelve desafíos reales junto a seis profesionales",
+  "mapa-intereses": "Recorre seis zonas y descubre qué actividades te motivan",
 };
 
 interface NextAction {

@@ -11,6 +11,7 @@ import { DecisionSimulator } from "@/components/games/games/DecisionSimulator";
 import { CreativityChallenge } from "@/components/games/games/CreativityChallenge";
 import { TeamworkScenario } from "@/components/games/games/TeamworkScenario";
 import { ProfessionalChallenges } from "@/components/games/games/ProfessionalChallenges";
+import { InterestMap } from "@/components/games/games/InterestMap";
 
 export const GAME_COMPONENTS: Record<string, React.ComponentType> = {
   "logic-puzzle": LogicPuzzle,
@@ -19,6 +20,7 @@ export const GAME_COMPONENTS: Record<string, React.ComponentType> = {
   "creativity-challenge": CreativityChallenge,
   "teamwork-scenario": TeamworkScenario,
   "desafios-profesionales": ProfessionalChallenges,
+  "mapa-intereses": InterestMap,
 };
 
 /** Carga un juego por slug desde el backend y lo monta en el GamePlayer. */

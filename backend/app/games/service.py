@@ -25,6 +25,19 @@ PROFESSIONAL_CHALLENGES_SKILLS = [
     "interest_conventional",
 ]
 
+INTEREST_MAP_SLUG = "mapa-intereses"
+
+# Claves que el frontend envia en metrics.extra al terminar el Mapa de Intereses.
+INTEREST_MAP_SKILLS = [
+    "interest_realistic",
+    "interest_investigative",
+    "interest_artistic",
+    "interest_social",
+    "interest_enterprising",
+    "interest_conventional",
+    "interest_differentiation",
+]
+
 # El seed de arranque solo inserta juegos con la tabla vacia; los juegos nuevos
 # se registran la primera vez que se consulta el catalogo en cada proceso.
 _catalog_ready = False
@@ -35,6 +48,7 @@ async def _ensure_catalog(db: AsyncSession) -> None:
     if _catalog_ready:
         return
     await ensure_professional_challenges_game(db)
+    await ensure_interest_map_game(db)
     _catalog_ready = True
 
 
@@ -175,40 +189,75 @@ def calculate_skills_scores(game_slug: str, metrics: dict[str, Any]) -> dict[str
         scores["conflict_resolution"] = min(100, metrics.get("conflict_score", 50))
 
     elif game_slug == PROFESSIONAL_CHALLENGES_SLUG:
-        # Solo se puntua lo que el estudiante jugo: sin valores por defecto.
-        extra = metrics.get("extra") or {}
-        for skill in PROFESSIONAL_CHALLENGES_SKILLS:
-            value = extra.get(skill)
-            if isinstance(value, bool) or not isinstance(value, (int, float)):
-                continue
-            scores[skill] = max(0, min(100, value))
+        scores.update(_scores_from_extra(metrics, PROFESSIONAL_CHALLENGES_SKILLS))
 
+    elif game_slug == INTEREST_MAP_SLUG:
+        scores.update(_scores_from_extra(metrics, INTEREST_MAP_SKILLS))
+
+    return scores
+
+
+def _scores_from_extra(metrics: dict[str, Any], skills: list[str]) -> dict[str, float]:
+    """Toma de metrics.extra solo las habilidades jugadas: sin valores por defecto."""
+    extra = metrics.get("extra") or {}
+    scores: dict[str, float] = {}
+    for skill in skills:
+        value = extra.get(skill)
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            continue
+        scores[skill] = max(0, min(100, value))
     return scores
 
 
 async def ensure_professional_challenges_game(db: AsyncSession) -> None:
     """Registra Desafios Profesionales si aun no existe (idempotente por slug)."""
-    existing = await db.scalar(select(Game).where(Game.slug == PROFESSIONAL_CHALLENGES_SLUG))
+    await _ensure_game(
+        db,
+        Game(
+            name="Desafíos Profesionales",
+            slug=PROFESSIONAL_CHALLENGES_SLUG,
+            description=(
+                "Acompaña a seis profesionales y resuelve los desafíos reales de su "
+                "trabajo. Descubre qué profesiones te atraen y cómo decides."
+            ),
+            skills_evaluated=PROFESSIONAL_CHALLENGES_SKILLS,
+            duration_minutes=10,
+            difficulty=GameDifficulty.EASY,
+            config={"characters": 6, "challenges_per_character": 2},
+            is_active=True,
+        ),
+    )
+
+
+async def ensure_interest_map_game(db: AsyncSession) -> None:
+    """Registra el Mapa de Intereses si aun no existe; respeta la fila del seed."""
+    await _ensure_game(
+        db,
+        Game(
+            name="Mapa de Intereses",
+            slug=INTEREST_MAP_SLUG,
+            description=(
+                "Explora un mapa visual y selecciona actividades que te motivan. "
+                "Detecta tus intereses vocacionales."
+            ),
+            skills_evaluated=INTEREST_MAP_SKILLS,
+            duration_minutes=5,
+            difficulty=GameDifficulty.EASY,
+            config={"zones": 6, "activities_per_zone": 4},
+            is_active=True,
+        ),
+    )
+
+
+async def _ensure_game(db: AsyncSession, game: Game) -> None:
+    """Inserta el juego si su slug no existe (idempotente y seguro ante concurrencia)."""
+    existing = await db.scalar(select(Game).where(Game.slug == game.slug))
     if existing:
         return
 
     try:
         async with db.begin_nested():
-            db.add(
-                Game(
-                    name="Desafíos Profesionales",
-                    slug=PROFESSIONAL_CHALLENGES_SLUG,
-                    description=(
-                        "Acompaña a seis profesionales y resuelve los desafíos reales de su "
-                        "trabajo. Descubre qué profesiones te atraen y cómo decides."
-                    ),
-                    skills_evaluated=PROFESSIONAL_CHALLENGES_SKILLS,
-                    duration_minutes=10,
-                    difficulty=GameDifficulty.EASY,
-                    config={"characters": 6, "challenges_per_character": 2},
-                    is_active=True,
-                )
-            )
+            db.add(game)
     except IntegrityError:
         # Otra request lo registro al mismo tiempo: el slug es unico.
         return
