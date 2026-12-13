@@ -3,13 +3,13 @@ Vocari Backend - Servicios de Games.
 """
 
 import uuid
-from datetime import datetime, timezone
 from typing import Any
 
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.common.exceptions import NotFoundError, ValidationError
+from app.common.exceptions import NotFoundError
 from app.games.models import Game, GameDifficulty, GameResult
 
 PROFESSIONAL_CHALLENGES_SLUG = "desafios-profesionales"
@@ -25,12 +25,25 @@ PROFESSIONAL_CHALLENGES_SKILLS = [
     "interest_conventional",
 ]
 
+# El seed de arranque solo inserta juegos con la tabla vacia; los juegos nuevos
+# se registran la primera vez que se consulta el catalogo en cada proceso.
+_catalog_ready = False
+
+
+async def _ensure_catalog(db: AsyncSession) -> None:
+    global _catalog_ready
+    if _catalog_ready:
+        return
+    await ensure_professional_challenges_game(db)
+    _catalog_ready = True
+
 
 async def list_games(db: AsyncSession, include_inactive: bool = False) -> list[Game]:
     """Lista todos los juegos disponibles."""
+    await _ensure_catalog(db)
     stmt = select(Game)
     if not include_inactive:
-        stmt = stmt.where(Game.is_active == True)
+        stmt = stmt.where(Game.is_active.is_(True))
     stmt = stmt.order_by(Game.name)
     result = await db.execute(stmt)
     return list(result.scalars().all())
@@ -42,9 +55,10 @@ async def list_games_filtered(
     slug: str | None = None,
 ) -> list[Game]:
     """Lista juegos con filtros opcionales (MVP: slug)."""
+    await _ensure_catalog(db)
     stmt = select(Game)
     if not include_inactive:
-        stmt = stmt.where(Game.is_active == True)
+        stmt = stmt.where(Game.is_active.is_(True))
     if slug:
         stmt = stmt.where(Game.slug == slug)
     stmt = stmt.order_by(Game.name)
@@ -64,6 +78,7 @@ async def get_game_by_id(db: AsyncSession, game_id: uuid.UUID) -> Game:
 
 async def get_game_by_slug(db: AsyncSession, slug: str) -> Game:
     """Obtiene un juego por slug."""
+    await _ensure_catalog(db)
     stmt = select(Game).where(Game.slug == slug)
     result = await db.execute(stmt)
     game = result.scalar_one_or_none()
@@ -123,9 +138,7 @@ async def get_student_game_results(
     return list(result.scalars().all()), total
 
 
-def calculate_skills_scores(
-    game_slug: str, metrics: dict[str, Any]
-) -> dict[str, float]:
+def calculate_skills_scores(game_slug: str, metrics: dict[str, Any]) -> dict[str, float]:
     """Calcula puntajes de habilidades basado en metricas del juego."""
     scores: dict[str, float] = {}
 
@@ -179,21 +192,26 @@ async def ensure_professional_challenges_game(db: AsyncSession) -> None:
     if existing:
         return
 
-    db.add(
-        Game(
-            name="Desafíos Profesionales",
-            slug=PROFESSIONAL_CHALLENGES_SLUG,
-            description=(
-                "Acompaña a seis profesionales y resuelve los desafíos reales de su "
-                "trabajo. Descubre qué profesiones te atraen y cómo decides."
-            ),
-            skills_evaluated=PROFESSIONAL_CHALLENGES_SKILLS,
-            duration_minutes=10,
-            difficulty=GameDifficulty.EASY,
-            config={"characters": 6, "challenges_per_character": 2},
-            is_active=True,
-        )
-    )
+    try:
+        async with db.begin_nested():
+            db.add(
+                Game(
+                    name="Desafíos Profesionales",
+                    slug=PROFESSIONAL_CHALLENGES_SLUG,
+                    description=(
+                        "Acompaña a seis profesionales y resuelve los desafíos reales de su "
+                        "trabajo. Descubre qué profesiones te atraen y cómo decides."
+                    ),
+                    skills_evaluated=PROFESSIONAL_CHALLENGES_SKILLS,
+                    duration_minutes=10,
+                    difficulty=GameDifficulty.EASY,
+                    config={"characters": 6, "challenges_per_character": 2},
+                    is_active=True,
+                )
+            )
+    except IntegrityError:
+        # Otra request lo registro al mismo tiempo: el slug es unico.
+        return
     await db.commit()
 
 
@@ -222,7 +240,12 @@ async def create_default_games(db: AsyncSession) -> None:
             "name": "Simulador de Decisiones",
             "slug": "decision-simulator",
             "description": "Enfrenta escenarios de decision y evalua tu capacidad de eleccion",
-            "skills_evaluated": ["decision_making", "risk_assessment", "ethical_judgment", "leadership"],
+            "skills_evaluated": [
+                "decision_making",
+                "risk_assessment",
+                "ethical_judgment",
+                "leadership",
+            ],
             "duration_minutes": 15,
             "difficulty": "hard",
             "config": {"scenarios": 8},
@@ -240,7 +263,12 @@ async def create_default_games(db: AsyncSession) -> None:
             "name": "Escenario de Trabajo en Equipo",
             "slug": "teamwork-scenario",
             "description": "Colabora en escenarios simulados de trabajo en equipo",
-            "skills_evaluated": ["communication", "collaboration", "team_leadership", "conflict_resolution"],
+            "skills_evaluated": [
+                "communication",
+                "collaboration",
+                "team_leadership",
+                "conflict_resolution",
+            ],
             "duration_minutes": 10,
             "difficulty": "medium",
             "config": {"scenarios": 6},
