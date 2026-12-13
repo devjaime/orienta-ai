@@ -9,6 +9,7 @@ import {
   Users,
   Gamepad2,
   Briefcase,
+  Map as MapIcon,
   GraduationCap,
   UserCircle,
   FileText,
@@ -41,6 +42,7 @@ const NAV_BY_ROLE: Record<string, NavItem[]> = {
     { label: "Tests", href: "/estudiante/tests", icon: ClipboardList },
     { label: "Juegos", href: "/estudiante/juegos", icon: Gamepad2 },
     { label: "Desafíos", href: "/estudiante/desafios", icon: Briefcase },
+    { label: "Mapa de intereses", href: "/estudiante/mapa-intereses", icon: MapIcon },
     { label: "Carreras", href: "/estudiante/carreras", icon: GraduationCap },
     {
       label: "Orientador Virtual",
