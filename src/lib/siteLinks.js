@@ -2,6 +2,7 @@ export const SITE_LINKS = {
   nextStage: 'https://app.vocari.cl/mi-siguiente-etapa',
   vocationalTest: '/test',
   sampleReport: '/demo-informe',
+  professionalChallenges: 'https://app.vocari.cl/estudiante/desafios',
   careerTransition: 'https://app.vocari.cl/reconversion-gratis',
   skillGraph: 'https://skill-graph-five.vercel.app/',
   skillGraphRoadmap: 'https://skill-graph-five.vercel.app/roadmap',
