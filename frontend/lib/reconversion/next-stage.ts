@@ -1,8 +1,17 @@
+import {
+  describeRoleOutlook,
+  OUTLOOK_ACTION,
+  OUTLOOK_LIMITS,
+  OUTLOOK_SOURCE,
+} from "./role-outlook";
+
 export type RouteId = "actual" | "adyacente" | "independiente";
 export type TaskKind = "repetitiva" | "criterio" | "personas" | "presencial";
 
 export interface StageProfile {
   role: string;
+  /** Rol de destino, opcional. */
+  targetRole?: string;
   audience: string;
   strength: string;
   achievement: string;
@@ -377,6 +386,11 @@ export function createStagePlan(
     : "Contacta a una persona de tu sector y revisa una vacante o necesidad concreta que aproveche tu experiencia.";
   const headline = `${profile.role.trim()} | ${profile.strength.trim()} | Aporte a ${profile.audience.trim()}`;
   const pitch = `Mi experiencia en ${profile.role.trim()} puede aportar a ${profile.audience.trim()} desde ${profile.strength.trim()}. Un ejemplo de mi trabajo: ${profile.achievement.trim()}`;
+  // Sin destino escrito, evolucionar en la misma área apunta al rol actual.
+  const outlook = describeRoleOutlook(
+    profile.targetRole?.trim() ||
+      (profile.route === "actual" ? profile.role : ""),
+  );
   const milestones = [
     {
       period: "Primeros 30 días",
@@ -394,6 +408,7 @@ export function createStagePlan(
         `Trabaja sobre esta tarea: ${profile.task.trim()}. ${task.experiment}`,
         task.evidence,
         route.validation,
+        ...(outlook.status === "declining" ? [OUTLOOK_ACTION] : []),
       ],
     },
     {
@@ -406,7 +421,16 @@ export function createStagePlan(
       ],
     },
   ];
-  return { route, task, scenarios, headline, pitch, milestones, cadence };
+  return {
+    route,
+    task,
+    scenarios,
+    headline,
+    pitch,
+    milestones,
+    cadence,
+    outlook,
+  };
 }
 
 function describeIncomeAction(
@@ -472,6 +496,8 @@ export function exportStagePlan(
   today: Date = new Date(),
 ) {
   const plan = createStagePlan(profile, today);
+  const targetRole = profile.targetRole?.trim() ?? "";
+  const showOutlook = plan.outlook.status !== "missing";
   const amount = (value: number | null) =>
     value === null ? "Sin informar" : formatCLP(value);
   return [
@@ -480,9 +506,18 @@ export function exportStagePlan(
     "Plan de trabajo orientativo. No predice empleabilidad ni garantiza ingresos.",
     "",
     `Ruta elegida: ${plan.route.title}`,
+    ...(targetRole ? [`Rol que quieres explorar: ${targetRole}`] : []),
     `Situación: ${profile.employed ? "Con trabajo" : "Buscando trabajo o reingresando"}`,
     `Disponibilidad: ${profile.hours} h semanales`,
     `Condición a respetar: ${profile.constraint.trim() || "Sin informar"}`,
+    ...(showOutlook
+      ? [
+          "",
+          "## Perspectiva del rol de destino",
+          plan.outlook.message,
+          OUTLOOK_LIMITS,
+        ]
+      : []),
     "",
     "## Comparación de ingresos netos mensuales · CLP",
     `Ingreso actual: ${amount(profile.currentIncome)}`,
@@ -535,6 +570,7 @@ export function exportStagePlan(
     "## Referencias",
     "OIT (2025): https://www.ilo.org/publications/generative-ai-and-jobs-2025-update",
     "OCDE (2024): https://www.oecd.org/en/publications/promoting-better-career-choices-for-longer-working-lives_1ef9a0d0-en.html",
+    ...(showOutlook ? [`${OUTLOOK_SOURCE.label}: ${OUTLOOK_SOURCE.url}`] : []),
     "",
     "Método Vocari v1 · Reglas y plantillas, sin evaluación psicométrica ni IA generativa. Guarda este archivo en un lugar privado: contiene la información que ingresaste.",
   ].join("\n");

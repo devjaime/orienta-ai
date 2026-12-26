@@ -29,6 +29,10 @@ import {
   type RouteId,
   type TaskKind,
 } from "@/lib/reconversion/next-stage";
+import {
+  OUTLOOK_LIMITS,
+  OUTLOOK_SOURCE,
+} from "@/lib/reconversion/role-outlook";
 
 const fieldClass =
   "mt-2 block min-h-12 w-full rounded-xl border border-aura-muted/30 bg-white px-4 py-3 text-base text-aura-ink focus:outline-none focus:ring-2 focus:ring-aura-primary";
@@ -123,6 +127,7 @@ export default function NextStagePlanner() {
     }
     const next: StageProfile = {
       role: text("role"),
+      targetRole: text("targetRole"),
       audience: text("audience"),
       strength: text("strength"),
       achievement: text("achievement"),
@@ -303,6 +308,23 @@ export default function NextStagePlanner() {
                   </option>
                 ))}
               </select>
+            </label>
+            <label className="font-medium">
+              Rol que quieres explorar (opcional)
+              <input
+                name="targetRole"
+                maxLength={100}
+                aria-describedby="target-role-help"
+                placeholder="Ej.: asistente de compras"
+                className={fieldClass}
+              />
+              <span
+                id="target-role-help"
+                className="mt-2 block text-sm font-normal text-aura-muted"
+              >
+                Te avisamos si aparece entre los roles que más caen según el
+                Foro Económico Mundial.
+              </span>
             </label>
             <label className="font-medium">
               Horas semanales que puedes dedicar
@@ -522,6 +544,34 @@ export default function NextStagePlanner() {
               </article>
             ))}
           </div>
+          <article
+            className={
+              plan.outlook.status === "declining"
+                ? "rounded-3xl border border-amber-300 bg-amber-50 p-6 md:p-8"
+                : panelClass
+            }
+          >
+            <h3 className="text-xl font-bold">
+              {plan.outlook.status === "declining"
+                ? "Atención: este rol aparece en caída"
+                : "Perspectiva del rol de destino"}
+            </h3>
+            <p className="mt-3 leading-7">{plan.outlook.message}</p>
+            {plan.outlook.status !== "missing" && (
+              <p className="mt-3 text-sm text-aura-muted">
+                {OUTLOOK_LIMITS} Fuente:{" "}
+                <a
+                  href={OUTLOOK_SOURCE.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-medium text-aura-primary underline"
+                >
+                  {OUTLOOK_SOURCE.label}
+                </a>
+                .
+              </p>
+            )}
+          </article>
           <article className={panelClass}>
             <h3 className="text-xl font-bold">
               ¿Estos escenarios cuidan el ingreso que necesitas?

@@ -76,6 +76,7 @@ Trabajo principal del usuario: «Ayúdame a decidir qué cambio puedo probar, qu
 | Rol u oficio | Contextualizar la presentación | Obligatorio, hasta 100 caracteres |
 | Situación laboral | Ajustar la primera acción | Con empleo / búsqueda o reingreso |
 | Camino elegido | Ordenar el experimento | Área actual / rol cercano / servicio propio |
+| Rol que quieres explorar (opcional) | Avisar si el destino figura entre los roles en caída del Future of Jobs Report 2027 | Lista cerrada en `role-outlook.ts`. Sin destino, el camino «Área actual» revisa el rol actual. Sin coincidencia se informa falta de datos, no crecimiento. Porcentaje solo si el informe lo publica en su texto |
 | Horas semanales | Ajustar ritmo | Entero de 1 a 40 |
 | Condición a respetar | Recordatorio de límites personales | Opcional, hasta 200 caracteres |
 | Ingreso actual y mínimo | Comparación aritmética | Opcionales e independientes, CLP netos mensuales, cero válido |
